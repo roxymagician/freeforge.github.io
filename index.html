@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reel Forge — AI Video Reel Idea &amp; Prompt Generator</title>
+  <style>
+    body { margin: 0; background: #faf8f5; }
+    #rf{--bg:#faf8f5;--card:#fff;--ink:#1c1917;--mute:#78716c;--line:#e7e2db;--acc:#e8512f;--chip:#f3efe9;max-width:860px;margin:0 auto;padding:20px 14px;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;box-sizing:border-box}
+    #rf *{box-sizing:border-box}
+    #rf h2.rf-t{font-size:clamp(26px,6vw,38px);line-height:1.1;margin:0 0 6px;color:var(--ink)}
+    #rf h2.rf-t span{color:var(--acc)}
+    #rf .rf-sub{color:var(--mute);margin:0 0 20px}
+    #rf .rf-panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px}
+    #rf label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px}
+    #rf input,#rf select,#rf textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0}
+    #rf .rf-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    #rf .rf-full{grid-column:1/-1}
+    @media(max-width:600px){#rf .rf-grid{grid-template-columns:1fr}}
+    #rf .rf-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+    #rf .rf-chip,#rf .rf-btn{background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:4px 10px;font-size:13px;cursor:pointer;font-family:inherit;line-height:1.4}
+    #rf .rf-btn{border-radius:10px;padding:7px 12px;font-size:14px}
+    #rf .rf-chip:hover,#rf .rf-btn:hover{border-color:var(--acc)}
+    #rf button.rf-go{width:100%;margin-top:16px;background:var(--acc);color:#fff;border:0;border-radius:12px;padding:13px;font:inherit;font-weight:700;cursor:pointer}
+    #rf .rf-err{color:var(--acc);margin-top:12px;font-weight:600}
+    #rf .rf-idea h3{margin:0 0 6px;font-size:21px;color:var(--ink)}
+    #rf .rf-tag{display:inline-block;background:var(--chip);border-radius:6px;padding:2px 8px;font-size:12px;color:var(--mute);margin:0 6px 6px 0}
+    #rf .rf-hook{border-left:4px solid var(--acc);padding:6px 12px;margin:12px 0;background:var(--chip);border-radius:0 8px 8px 0}
+    #rf .rf-shot{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}
+    #rf .rf-shot b{color:var(--acc)}
+    #rf .rf-shot p,#rf .rf-idea p{margin:4px 0}
+    #rf .rf-k{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+    #rf .rf-prompt{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;margin:6px 0;white-space:pre-wrap}
+    #rf .rf-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:6px}
+  </style>
+</head>
+<body>
+<div id="rf">
+  <h2 class="rf-t">Reel <span>Forge</span></h2>
+  <p class="rf-sub">Generate complete AI video reel ideas of any length: hook, shot-by-shot plan, ready-to-paste AI video prompts, voiceover and caption.</p>
+  <div class="rf-panel">
+    <div class="rf-grid">
+      <div class="rf-full">
+        <label for="rf-topic">Niche or topic (anything works)</label>
+        <input id="rf-topic" placeholder="Type any niche, product, service or idea">
+        <div style="font-size:13px;color:var(--mute);margin-top:6px">Write any niche, product, service or idea you like. The more specific you are, the better the prompts.</div>
+      </div>
+      <div>
+        <label for="rf-plat">Platform</label>
+        <select id="rf-plat">
+          <option>Instagram Reels</option>
+          <option>TikTok</option>
+          <option>YouTube Shorts</option>
+          <option>Facebook Reels</option>
+        </select>
+      </div>
+      <div>
+        <label for="rf-tone">Tone</label>
+        <select id="rf-tone">
+          <option value="cin">Cinematic &amp; dramatic</option>
+          <option value="fun">Funny &amp; quirky</option>
+          <option value="edu">Educational</option>
+          <option value="ins">Inspirational</option>
+          <option value="mys">Mysterious &amp; curiosity-driven</option>
+          <option value="lux">Luxury &amp; aesthetic</option>
+        </select>
+      </div>
+      <div>
+        <label for="rf-style">Visual style</label>
+        <select id="rf-style">
+          <option>Photorealistic</option>
+          <option>3D animation</option>
+          <option>Anime</option>
+          <option>Surreal</option>
+          <option>Claymation</option>
+          <option>Retro film</option>
+        </select>
+      </div>
+      <div>
+        <label for="rf-n">Number of ideas</label>
+        <select id="rf-n">
+          <option>1</option>
+          <option selected>3</option>
+          <option>5</option>
+          <option>7</option>
+          <option>10</option>
+        </select>
+      </div>
+      <div>
+        <label for="rf-len">Video length</label>
+        <select id="rf-len">
+          <option value="15">15 seconds</option>
+          <option value="20">20 seconds</option>
+          <option value="30" selected>30 seconds</option>
+          <option value="45">45 seconds</option>
+          <option value="60">60 seconds</option>
+          <option value="c">Custom…</option>
+        </select>
+      </div>
+      <div id="rf-cwrap" style="display:none">
+        <label for="rf-clen">Custom length in seconds (10 to 90)</label>
+        <input id="rf-clen" type="number" min="10" max="90" value="25">
+      </div>
+      <div>
+        <label for="rf-aud">Target audience (optional)</label>
+        <input id="rf-aud" placeholder="e.g. busy freelancers, new parents, IT managers">
+      </div>
+      <div>
+        <label for="rf-goal">What do you want from this video?</label>
+        <select id="rf-goal">
+          <option value="auto">Let the format decide</option>
+          <option value="grow">Grow followers</option>
+          <option value="edu">Teach something</option>
+          <option value="sell">Sell a product or service</option>
+          <option value="leads">Get leads or enquiries</option>
+          <option value="brand">Build brand trust</option>
+          <option value="fun">Entertain and go viral</option>
+          <option value="ins">Inspire or motivate</option>
+          <option value="web">Drive traffic to a website</option>
+        </select>
+      </div>
+      <div class="rf-full">
+        <label for="rf-motive">Motive behind the video (optional, in your own words)</label>
+        <input id="rf-motive" placeholder="e.g. show our training is practical, not boring theory">
+      </div>
+      <div>
+        <label for="rf-real">Realism level</label>
+        <select id="rf-real">
+          <option value="ultra">Ultra-real (best for Veo, Sora, Kling)</option>
+          <option value="std">Standard</option>
+        </select>
+      </div>
+      <div>
+        <label for="rf-set">Setting</label>
+        <select id="rf-set">
+          <option value="any">Let AI decide</option>
+          <option value="urban">City street</option>
+          <option value="home">Home interior</option>
+          <option value="nature">Outdoors / nature</option>
+          <option value="office">Office / workplace</option>
+          <option value="market">Local market</option>
+        </select>
+      </div>
+      <div>
+        <label for="rf-tool">Generate with</label>
+        <select id="rf-tool">
+          <option value="flow">Google Flow (Veo 3.1)</option>
+          <option value="other">Sora / Runway / Kling / other</option>
+        </select>
+      </div>
+      <div>
+        <label for="rf-voice">Speech inside the clip</label>
+        <select id="rf-voice">
+          <option value="none">No speech (I will add voiceover later)</option>
+          <option value="say">Character speaks the line (Veo audio)</option>
+        </select>
+      </div>
+      <div>
+        <label for="rf-ratio">Aspect ratio</label>
+        <select id="rf-ratio">
+          <option value="9:16">Vertical 9:16 (Reels, TikTok, Shorts)</option>
+          <option value="16:9">Horizontal 16:9</option>
+          <option value="1:1">Square 1:1 (not in Flow)</option>
+        </select>
+      </div>
+      <div>
+        <label for="rf-hookst">Hook style</label>
+        <select id="rf-hookst">
+          <option value="">Auto (best for the format)</option>
+          <option value="q">Question</option>
+          <option value="bold">Bold claim</option>
+          <option value="story">Story opener</option>
+          <option value="challenge">Challenge</option>
+          <option value="secret">Secret reveal</option>
+          <option value="pain">Pain point</option>
+        </select>
+      </div>
+      <div>
+        <label for="rf-cam">Camera style</label>
+        <select id="rf-cam">
+          <option value="">Auto (mixed)</option>
+          <option value="close">Close-ups</option>
+          <option value="wide">Wide cinematic</option>
+          <option value="vlog">Handheld vlog / POV</option>
+          <option value="drone">Drone aerial</option>
+          <option value="macro">Product macro</option>
+        </select>
+      </div>
+      <div>
+        <label for="rf-brand">Brand or channel name (optional)</label>
+        <input id="rf-brand" placeholder="e.g. A&amp;T Global">
+      </div>
+      <div class="rf-full">
+        <div class="rf-k">Your own image (optional)</div>
+        <div style="font-size:13px;color:var(--mute);margin:4px 0 8px">Add a photo of your own model, character, product or location. The prompts will tell the AI to keep it identical. Your image stays in your browser and is not uploaded here. You attach the same image in your video tool.</div>
+        <input type="file" id="rf-img" accept="image/*">
+        <img id="rf-prev" alt="Your reference image preview" style="display:none;max-width:180px;max-height:180px;border-radius:10px;margin-top:8px;border:1px solid var(--line)">
+        <button type="button" class="rf-btn" id="rf-imgrm" style="display:none;margin-top:8px">Remove image</button>
+        <div id="rf-imgmsg" style="font-size:13px;color:var(--mute);margin-top:6px"></div>
+      </div>
+      <div>
+        <label for="rf-imgrole">What is this image?</label>
+        <select id="rf-imgrole">
+          <option value="char">My character or model (keep identical)</option>
+          <option value="prod">My product (keep identical)</option>
+          <option value="place">My location or background</option>
+          <option value="style">A style or mood reference</option>
+        </select>
+      </div>
+      <div>
+        <label for="rf-imgdesc">Describe the image (helps accuracy)</label>
+        <input id="rf-imgdesc" placeholder="e.g. woman in a red saree holding a blue ceramic cup">
+      </div>
+      <div class="rf-full"><div class="rf-k">Accuracy details (optional, but they make the prompts much more precise)</div></div>
+      <div class="rf-full">
+        <label for="rf-subj">Key subject or product details</label>
+        <input id="rf-subj" placeholder="e.g. matte black steel water bottle with a bamboo lid, 750 ml">
+      </div>
+      <div>
+        <label for="rf-chmode">Main character</label>
+        <select id="rf-chmode">
+          <option value="auto">Auto-pick a character</option>
+          <option value="custom">Use my description</option>
+          <option value="none">No people (objects and scenery only)</option>
+        </select>
+      </div>
+      <div>
+        <label for="rf-chtxt">Your character description</label>
+        <input id="rf-chtxt" placeholder="e.g. 32-year-old woman, red saree, short black hair">
+      </div>
+      <div>
+        <label for="rf-loc">Location or culture</label>
+        <input id="rf-loc" placeholder="e.g. Dhaka, Bangladesh">
+      </div>
+      <div>
+        <label for="rf-time">Time of day</label>
+        <select id="rf-time">
+          <option value="">Auto</option>
+          <option value="golden">Golden hour</option>
+          <option value="noon">Midday</option>
+          <option value="dusk">Dusk (blue hour)</option>
+          <option value="night">Night</option>
+          <option value="overcast">Overcast daylight</option>
+        </select>
+      </div>
+      <div>
+        <label for="rf-pal">Color palette</label>
+        <input id="rf-pal" placeholder="e.g. teal and orange">
+      </div>
+      <div>
+        <label for="rf-pace">Pacing</label>
+        <select id="rf-pace">
+          <option value="">Auto</option>
+          <option value="fast">Fast and energetic</option>
+          <option value="slow">Slow and calm</option>
+        </select>
+      </div>
+      <div class="rf-full">
+        <label for="rf-avoid">Things to avoid</label>
+        <input id="rf-avoid" placeholder="e.g. crowds, brand logos, the color red">
+      </div>
+      <div class="rf-full">
+        <label for="rf-extra">Extra notes for the AI prompts (optional)</label>
+        <input id="rf-extra" placeholder="e.g. Bangladeshi setting, brand colors blue and white">
+        <div class="rf-chips"><button type="button" class="rf-chip" id="rf-rn">🎲 Random notes</button></div>
+      </div>
+    </div>
+    <button type="button" class="rf-go" id="rf-go">Generate ideas</button>
+    <div id="rf-msg" class="rf-err"></div>
+  </div>
+  <div id="rf-out"></div>
+</div>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var pick=function(a){return a[Math.floor(Math.random()*a.length)]};
+var shuffle=function(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),x=a[i];a[i]=a[j];a[j]=x}return a};
+var CUR=30;
+var rep=function(s,t){return s.split("{t}").join(t).split("{s}").join(CUR)};
+
+var STYLES={"Photorealistic":"ultra-realistic, 4K, shallow depth of field","3D animation":"stylized 3D animation, vibrant colors, smooth motion","Anime":"anime style, cel-shaded, painterly backgrounds","Surreal":"surreal dreamlike visuals, floating objects, soft haze","Claymation":"claymation stop-motion look, handmade textures","Retro film":"retro 16mm film grain, warm faded colors"};
+var TONES={cin:{light:"dramatic cinematic lighting, deep contrast",audio:"Epic cinematic build with a bass hit on the hook"},fun:{light:"bright punchy colors, playful lighting",audio:"Upbeat quirky track or a trending comedic sound"},edu:{light:"clean bright natural lighting",audio:"Light lo-fi beat, low volume under the voiceover"},ins:{light:"warm golden-hour light",audio:"Uplifting piano and strings that swell at the end"},mys:{light:"moody low-key lighting, drifting fog",audio:"Dark ambient pulse with a sudden stop before the reveal"},lux:{light:"soft glossy studio lighting, elegant reflections",audio:"Smooth minimal house or jazz-lounge beat"}};
+var CAMS=["slow push-in","handheld tracking shot","smooth 180° orbit","low-angle dolly forward","overhead top-down shot","macro close-up","whip pan transition","slow-motion pull-back"];
+var CAM_MAP={close:"tight close-up shot",wide:"wide cinematic establishing shot",vlog:"handheld POV vlog framing",drone:"smooth aerial drone shot",macro:"extreme macro close-up"};
+var TIME_MAP={golden:"warm golden hour sunlight",noon:"bright crisp midday sun",dusk:"moody blue hour dusk",night:"night scene with practical ambient lights",overcast:"soft diffused overcast daylight"};
+var GOAL_CTA={grow:"Follow for more practical {t} insights.",edu:"Save this breakdown for your next {t} project.",sell:"Tap the link in bio to get started with {t}.",leads:"Comment “INFO” or DM us for help with {t}.",brand:"Follow along to see how we approach {t}.",fun:"Tag someone who needs to see this {t} clip.",ins:"Save this reminder and keep building with {t}.",web:"Visit our site in bio for the full {t} guide."};
+var HOOK_MAP={q:"Ever wondered why most people struggle with {t}?",bold:"{t} changes completely once you see this.",story:"Here is what happened the day we tested {t} differently.",challenge:"Watch what happens when we put {t} to the test in {s} seconds.",secret:"Nobody talks about this hidden detail in {t}.",pain:"Tired of wasting time on {t} that never works?"};
+var NOTES=["Warm natural window light","Clean minimalist background","Authentic human expressions","Subtle depth-of-field background blur","Rich tactile surface textures","Steady smooth camera motion","Editorial magazine framing","Cohesive color grading"];
+
+var F=[
+{title:"The {t} Myth, Busted",format:"Myth vs truth",cta:"Follow for more truths about {t}.",hooks:["Everyone gets {t} wrong. Here’s the truth in {s} seconds.","Stop believing this myth about {t}.","The biggest lie about {t}, and what actually works."],shots:[
+["A person freezes mid-action and stares at the camera, shocked","Hold up. Most people get this wrong.","STOP SCROLLING"],
+["A confident person doing the common but wrong thing related to {t}","Everyone says to do it the old way.","THE MYTH"],
+["The wrong approach to {t} visibly failing, with a dramatic crack or glitch","But here’s why it falls apart.","WHY IT FAILS"],
+["The correct approach to {t} shown clearly in a clean, bright scene","The real answer is simpler than you think.","THE TRUTH"],
+["The same person smiling with results, pointing at the camera","Try it today and tell me how it goes.","TRY IT TODAY"]]},
+{title:"A Day in the Life of {t}",format:"POV story",cta:"Comment “MORE” for part two.",hooks:["POV: you finally understand {t}.","Spend {s} seconds with me and see {t} differently.","This is what {t} really looks like from the inside."],shots:[
+["First-person view waking up with a sense of purpose, hands in frame","Every great day with {t} starts the same way.","POV: YOU"],
+["First-person view doing the first key task of {t}, detailed and tactile","Step one: get the basics right.","STEP 1"],
+["A small obstacle appears and the hands adapt quickly","Then something goes wrong. That’s normal.","PLOT TWIST"],
+["First-person view solving the problem, a satisfying moment of progress","This is the moment it all clicks.","IT CLICKS"],
+["Sunset wide shot of the character looking proud and calm","That’s the whole secret behind {t}.","SAVE THIS"]]},
+{title:"3 Things Nobody Tells You About {t}",format:"Quick list",cta:"Send this to someone who needs it.",hooks:["3 things nobody tells you about {t}.","I wish I knew these 3 things about {t} sooner.","Number 3 about {t} will surprise you."],shots:[
+["A mysterious glowing number 3 floating over a hand holding something related to {t}","Three things nobody tells you about {t}.","3 SECRETS"],
+["Fast visual of the first secret about {t}, bold and simple","One: start smaller than you think.","#1"],
+["Visual of the second secret, a clever detail revealed in close-up","Two: consistency beats intensity.","#2"],
+["Visual of the third secret, the most surprising, with a dramatic reveal","Three: the shortcut everyone ignores.","#3 (THE BEST)"],
+["Quick montage of all three ideas ending on the character smiling","Save this so you don’t forget.","SAVE + SHARE"]]},
+{title:"Before and After: {t}",format:"Transformation",cta:"Follow to see the full process.",hooks:["This is what {t} did in 30 days.","Before and after {t}. Wait for the end.","Same person, same place, but {t} changed everything."],shots:[
+["A dull, gray, messy ‘before’ scene representing life without {t}","This is where things started.","BEFORE"],
+["Time-lapse of the first effort with {t}, fast cuts, small details","Day one felt impossible.","DAY 1"],
+["Montage of repeated small actions, calendar pages flipping","But I kept showing up.","DAY 15"],
+["The scene transforms, colors become vivid and warm","And then everything changed.","DAY 30"],
+["A bright ‘after’ scene, the same person confident and relaxed","If I can do it, so can you.","AFTER"]]},
+{title:"The Twist in {t}",format:"Mini story with twist",cta:"Share your own twist in the comments.",hooks:["She thought {t} was simple. Then this happened.","Nobody saw this twist about {t} coming.","A tiny mistake with {t} changed everything."],shots:[
+["A calm everyday scene introducing a character interested in {t}","She was sure she had it all figured out.","IT STARTED SIMPLE"],
+["The character confidently starts, one small detail goes unnoticed in the background","Everything was going perfectly.","SO FAR, SO GOOD"],
+["A sudden surprising event interrupts, with a dramatic zoom on the character’s face","Until one thing went wrong.","THEN THIS"],
+["The character reacts, then discovers a hidden insight about {t}","That’s when she learned the real rule.","THE TWIST"],
+["Wide shot, the character walks away stronger and wiser","Now she never does it the old way.","LESSON LEARNED"]]},
+{title:"Top 3 {t} Mistakes",format:"Mistakes countdown",cta:"Which one have you made? Comment below.",hooks:["Stop making these 3 mistakes with {t}.","If you do this with {t}, you’re losing time.","3 {t} mistakes I see every single day."],shots:[
+["A red warning symbol flashing behind a person looking at something related to {t}","Stop making these three mistakes.","3 MISTAKES"],
+["A person making a rushed, careless choice in {t}, shown with a red X","Mistake three: rushing without a plan.","MISTAKE #3"],
+["A person copying others blindly, tiny mirrors repeating the same action","Mistake two: copying without understanding.","MISTAKE #2"],
+["A person ignoring clear results, a dashboard or sign visibly flashing","Mistake one: never checking what works.","MISTAKE #1"],
+["The same person now doing it right, a green check appears","Fix these and watch {t} improve.","FIX IT"]]},
+{title:"{t} in {s} Seconds",format:"Explainer",cta:"Follow for a new {t} tip every day.",hooks:["Learn {t} in {s} seconds.","{t}, explained so a 10-year-old gets it.","Here’s {t} in the simplest way possible."],shots:[
+["A bold question mark morphing into a symbol of {t}","What is {t}? Let’s break it down.","{t} IN {s} SEC"],
+["A simple visual metaphor for how {t} works, objects connecting step by step","Think of it like building blocks.","THE BASICS"],
+["A close-up of a key detail of {t} highlighted with a glowing outline","Here’s the part most people miss.","KEY IDEA"],
+["A real-world example of {t} in action, smooth and easy to follow","And here’s how it looks in real life.","EXAMPLE"],
+["A confident person giving a thumbs up in front of a clean background","Now you can explain it to anyone.","SAVE FOR LATER"]]},
+{title:"What If {t} Was Everywhere?",format:"What-if concept",cta:"Would you want this world? Tell me below.",hooks:["What if {t} was everywhere?","Imagine a world built around {t}.","Welcome to a world where {t} is everything."],shots:[
+["Slow reveal of a futuristic city skyline subtly shaped by the idea of {t}","What if {t} was part of everyday life?","WHAT IF…"],
+["Street-level view, people using {t} naturally in daily routines","Mornings would look completely different.","MORNING"],
+["Inside a home or workplace, objects transformed by {t}","Work would feel effortless.","WORK"],
+["A bustling evening scene, glowing lights, people celebrating","And evenings would be full of life.","EVENING"],
+["The camera pulls back to reveal the whole world, then cuts to the viewer’s real room","Maybe it starts with you.","START TODAY"]]},
+{title:"Hidden Gem: {t}",format:"Discovery reveal",cta:"Save this for later and tag a friend.",hooks:["I found the best-kept secret in {t}.","Nobody talks about this side of {t}.","You’ve been missing this part of {t}."],shots:[
+["A character pushes aside a curtain or branch to reveal a glowing hint of {t}","I almost walked right past it.","HIDDEN GEM"],
+["Slow reveal of the first impressive detail of {t}, textures in sharp focus","Look at the detail here.","LOOK CLOSER"],
+["The character touches or tries it, a genuine surprised reaction","It was better than I expected.","WOW"],
+["Wide establishing shot showing the full scale of {t}","And this is the whole picture.","THE FULL VIEW"],
+["The character looks back at the camera and smiles","Go before everyone else does.","GO NOW"]]},
+{title:"The {s}-Second {t} Challenge",format:"Challenge",cta:"Try it and tag me with your result.",hooks:["Can I master {t} in {s} seconds?","I gave myself {s} seconds for {t}. Watch.","Timer starts now: {t}."],shots:[
+["A countdown timer glows on a phone screen next to materials for {t}","{s} seconds. Starting now.","{s}s TIMER"],
+["Fast hands-on action beginning the {t} task, close-up of hands","First, get the foundation right.","GO!"],
+["A small mistake happens and is quickly corrected, the timer keeps ticking","Oops. Fix it fast.","20 SEC LEFT"],
+["Final push, the character focused, sweat or steam adds energy","Almost there. Last details.","5 SEC LEFT"],
+["The timer hits zero, the result is revealed in a clean close-up","Done. Can you beat that?","TIME!"]]},
+{title:"Beginner vs Pro: {t}",format:"Comparison",cta:"Which one are you? Comment below.",hooks:["Beginner vs pro: {t} edition.","Here’s how a pro handles {t}.","Same task, very different result."],shots:[
+["Split screen, left a nervous beginner, right a calm professional, both facing {t}","Same task. Two very different approaches.","BEGINNER vs PRO"],
+["Left: messy, rushed start. Right: organised preparation","The pro prepares before starting.","PREP"],
+["Left: struggles and doubts. Right: steady, precise movements","The pro focuses on one thing at a time.","FOCUS"],
+["Left: unfinished. Right: clean result of {t}","Look at the difference in the result.","RESULT"],
+["The beginner nods and starts copying the pro’s habits","You can learn this too.","LEARN IT"]]},
+{title:"Behind the Scenes of {t}",format:"Behind the scenes",cta:"Want the full breakdown? Follow along.",hooks:["What really happens behind the scenes of {t}.","You only see the final result of {t}, not this.","The messy truth behind {t}."],shots:[
+["A closed door or curtain opens to reveal the hidden workspace for {t}","Here’s what you never see.","BEHIND THE SCENES"],
+["Close-ups of tools, notes and raw materials for {t} on a messy table","It starts with a lot of mess.","THE MESS"],
+["Time-lapse of hard work, hands moving, notes crossed out","Most of it is trial and error.","TRIAL + ERROR"],
+["A final check, the character holding up a polished result","Then everything finally comes together.","THE RESULT"],
+["The character shuts the laptop or lights, relaxed and satisfied","That’s the real process behind {t}.","REAL PROCESS"]]}
+];
+
+var LENS=["35mm lens","50mm lens, shallow depth of field","24mm wide-angle lens","85mm portrait lens, creamy bokeh","macro lens, extreme detail","anamorphic lens, subtle flares"];
+var SETS={any:"",urban:"in a busy modern city street with natural pedestrians in the background",home:"inside a lived-in modern home with natural everyday clutter",nature:"outdoors in a natural landscape with real wind and weather",office:"in a real working office with daylight from large windows",market:"in a crowded local street market with real textures and no readable signs"};
+var CHARS=["a 28-year-old woman with shoulder-length black hair, olive jacket, white sneakers","a 35-year-old man with short beard, navy sweater, silver watch","a 22-year-old student with curly hair, yellow hoodie, small backpack","a 45-year-old woman with glasses, grey blazer, warm smile","a 30-year-old man with short dark hair, plain white t-shirt, denim jacket","a 26-year-old woman with a green headscarf, beige coat, tote bag"];
+var REAL={ultra:"photoreal footage, natural skin texture with pores, realistic hands with five fingers, accurate physics and gravity, natural motion blur, subtle handheld camera shake, filmic 24fps, true-to-life colors",std:"realistic details, natural motion, consistent anatomy"};
+var NEG="Avoid: text, watermark, logos, warped hands, extra fingers, distorted faces, flicker, morphing objects, slow-motion drift.";
+var plan=function(L){var w=[.1,.233,.267,.267,.133],d=w.map(function(x){return Math.max(1,Math.round(x*L))}),sum=d.reduce(function(a,b){return a+b},0);d[2]+=L-sum;return d};
+var times=function(d){var a=0;return d.map(function(x){var r=a+"–"+(a+x)+"s";a+=x;return r})};
+var AMB={any:"natural ambient room tone",urban:"distant traffic and a murmuring crowd",home:"quiet room tone and a soft clock tick",nature:"wind through leaves and distant birds",office:"soft keyboard clicks and a low air-conditioner hum",market:"lively crowd chatter and vendor calls"};
+var ACC=["a quick whoosh and a sharp impact","soft footsteps and natural cloth movement","a subtle rising tension tone","a satisfying click or soft impact","a gentle warm swell"];
+var TIPS=["Scroll-stopper: put the most surprising visual in the very first second, before any explanation.","Keep one clear action per shot. Veo handles a single simple action far better than a busy scene.","Add a small human reaction here. Faces and hands sell realism.","This is the payoff. Show the result clearly and hold on it for a beat.","End on a calm hold so the call to action is readable and the reel loops smoothly."];
+var UPG=["Swap the character for your real brand mascot or a product shot.","Make a night-time version of the same reel for a moodier look.","Re-generate shot 1 as a macro close-up for a stronger hook.","Add your logo in the last 2 seconds in your editor.","Post a part two that answers the top comment.","Turn the comparison beat into a split-screen for clearer contrast.","Record your own voiceover and sync it to the on-screen text.","Generate 2 variations of the hook and post the winner."];
+
+var HAS_IMG=false;
+$("rf-img").onchange=function(e){
+  var f=e.target.files&&e.target.files[0];
+  if(!f)return;
+  var r=new FileReader();
+  r.onload=function(ev){
+    HAS_IMG=true;
+    $("rf-prev").src=ev.target.result;
+    $("rf-prev").style.display="block";
+    $("rf-imgrm").style.display="inline-block";
+    $("rf-imgmsg").textContent="Reference image loaded locally ("+f.name+"). Attach this same image in your video generator.";
+  };
+  r.readAsDataURL(f);
+};
+$("rf-imgrm").onclick=function(){
+  HAS_IMG=false;
+  $("rf-img").value="";
+  $("rf-prev").src="";
+  $("rf-prev").style.display="none";
+  $("rf-imgrm").style.display="none";
+  $("rf-imgmsg").textContent="";
+};
+
+$("rf-rn").onclick=function(){$("rf-extra").value=shuffle(NOTES).slice(0,2).join(". ")};
+$("rf-len").onchange=function(){$("rf-cwrap").style.display=$("rf-len").value==="c"?"":"none"};
+
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function copy(text,btn){
+  var o=btn.textContent;
+  var ok=function(){btn.textContent="Copied ✓";setTimeout(function(){btn.textContent=o},1400)};
+  var fb=function(){var a=document.createElement("textarea");a.value=text;document.body.appendChild(a);a.select();try{document.execCommand("copy");ok()}catch(e){}a.remove()};
+  try{navigator.clipboard.writeText(text).then(ok,fb)}catch(e){fb()}
+}
+
+$("rf-go").onclick=function(){
+  var topic=$("rf-topic").value.trim();
+  var msg=$("rf-msg"),out=$("rf-out");
+  msg.textContent="";
+  if(!topic){msg.textContent="Please enter a niche, product, or topic first.";$("rf-topic").focus();return}
+
+  var lenVal=$("rf-len").value;
+  CUR=lenVal==="c"?Math.min(90,Math.max(10,parseInt($("rf-clen").value,10)||25)):parseInt(lenVal,10);
+
+  var n=parseInt($("rf-n").value,10)||3;
+  var plat=$("rf-plat").value;
+  var toneKey=$("rf-tone").value;
+  var tone=TONES[toneKey]||TONES.cin;
+  var styleKey=$("rf-style").value;
+  var styleDesc=STYLES[styleKey]||styleKey;
+  var aud=$("rf-aud").value.trim();
+  var goal=$("rf-goal").value;
+  var motive=$("rf-motive").value.trim();
+  var real=$("rf-real").value;
+  var setKey=$("rf-set").value;
+  var tool=$("rf-tool").value;
+  var voice=$("rf-voice").value;
+  var ratio=$("rf-ratio").value;
+  var hookSt=$("rf-hookst").value;
+  var camKey=$("rf-cam").value;
+  var brand=$("rf-brand").value.trim();
+  var imgRole=$("rf-imgrole").value;
+  var imgDesc=$("rf-imgdesc").value.trim();
+  var subj=$("rf-subj").value.trim();
+  var chMode=$("rf-chmode").value;
+  var chTxt=$("rf-chtxt").value.trim();
+  var loc=$("rf-loc").value.trim();
+  var timeKey=$("rf-time").value;
+  var pal=$("rf-pal").value.trim();
+  var pace=$("rf-pace").value;
+  var avoid=$("rf-avoid").value.trim();
+  var extra=$("rf-extra").value.trim();
+
+  var durs=plan(CUR);
+  var tSlots=times(durs);
+  var chosen=shuffle(F).slice(0,n);
+
+  out.innerHTML="";
+
+  chosen.forEach(function(item,idx){
+    var card=el("div","rf-panel rf-idea");
+    var title=rep(item.title,topic);
+    var hook=hookSt&&HOOK_MAP[hookSt]?rep(HOOK_MAP[hookSt],topic):rep(pick(item.hooks),topic);
+    var cta=goal!=="auto"&&GOAL_CTA[goal]?rep(GOAL_CTA[goal],topic):rep(item.cta,topic);
+    if(brand)cta+=" ("+brand+")";
+
+    var charLine="";
+    if(chMode==="custom"&&chTxt)charLine="Main character: "+chTxt+".";
+    else if(chMode==="auto")charLine="Consistent main character: "+pick(CHARS)+".";
+    else if(chMode==="none")charLine="No people in frame; focus strictly on objects, environment, and motion.";
+
+    var refLine="";
+    if(HAS_IMG||imgDesc){
+      var roleMap={
+        char:"Keep the character/person from the reference image 100% identical in face, hair, and outfit",
+        prod:"Keep the product from the reference image 100% identical in shape, label, and texture",
+        place:"Match the exact location and architecture from the reference image",
+        style:"Match the visual mood, lighting, and color grade of the reference image"
+      };
+      refLine=roleMap[imgRole]+(imgDesc?" ("+imgDesc+")":"")+".";
+    }
+
+    card.appendChild(el("h3","",(idx+1)+". "+title));
+
+    var tags=el("div","");
+    [plat,CUR+"s",item.format,styleKey,ratio,tool==="flow"?"Google Flow / Veo":"Sora / Kling / Runway"].forEach(function(tg){
+      tags.appendChild(el("span","rf-tag",tg));
+    });
+    if(aud)tags.appendChild(el("span","rf-tag","Audience: "+aud));
+    card.appendChild(tags);
+
+    var hk=el("div","rf-hook");
+    hk.appendChild(el("div","rf-k","Opening Hook (0–3s)"));
+    var hkP=el("p","");
+    var hkB=el("b","","“"+hook+"”");
+    hkP.appendChild(hkB);
+    hk.appendChild(hkP);
+    card.appendChild(hk);
+
+    if(motive){
+      var mv=el("p","");
+      var mvB=el("b","","Creative angle: ");
+      mv.appendChild(mvB);
+      mv.appendChild(document.createTextNode(motive));
+      card.appendChild(mv);
+    }
+
+    var voLines=[];
+    var allPrompts=[];
+    var ambSound=AMB[setKey]||AMB.any;
+    var setDesc=SETS[setKey]||"";
+
+    item.shots.forEach(function(s,si){
+      var vis=rep(s[0],topic);
+      var vo=si===0?hook:rep(s[1],topic);
+      var txt=rep(s[2],topic);
+      voLines.push("["+tSlots[si]+"] "+vo);
+
+      var cam=camKey&&CAM_MAP[camKey]?CAM_MAP[camKey]:pick(CAMS);
+      var lens=pick(LENS);
+      var speechLine=voice==="say"
+        ?"Audio/Dialogue: Character speaks clearly to camera: '"+vo+"' with "+ambSound+"."
+        :"Ambient sound: "+ambSound+", "+ACC[si]+". No spoken dialogue.";
+
+      var parts=[
+        (tool==="flow"?"Veo 3.1 prompt":"AI video prompt")+" ("+durs[si]+"s, "+ratio+"):",
+        cam+", "+lens+".",
+        vis+".",
+        subj?"Key subject details: "+subj+".":"",
+        charLine,
+        refLine,
+        setDesc?setDesc+".":"",
+        loc?"Setting/culture: "+loc+".":"",
+        timeKey&&TIME_MAP[timeKey]?TIME_MAP[timeKey]+".":"",
+        styleDesc+", "+tone.light+".",
+        pal?"Color palette: "+pal+".":"",
+        pace==="fast"?"Energetic fast-paced motion.":pace==="slow"?"Calm slow deliberate motion.":"",
+        extra?extra+".":"",
+        REAL[real]+".",
+        speechLine,
+        avoid?"Avoid: "+avoid+", watermarks, distorted hands, extra fingers, text overlays.":NEG
+      ].filter(Boolean);
+
+      var fullPrompt=parts.join(" ");
+      allPrompts.push("Shot "+(si+1)+" ("+tSlots[si]+"):\n"+fullPrompt);
+
+      var sh=el("div","rf-shot");
+      var top=el("div","rf-row");
+      top.appendChild(el("div","","Shot "+(si+1)+" • "+tSlots[si]+" ("+durs[si]+"s)"));
+      top.appendChild(el("b","",txt));
+      sh.appendChild(top);
+
+      var pVo=el("p","");
+      pVo.appendChild(el("b","","Voiceover: "));
+      pVo.appendChild(document.createTextNode(vo));
+      sh.appendChild(pVo);
+
+      sh.appendChild(el("div","rf-prompt",fullPrompt));
+
+      var foot=el("div","rf-row");
+      foot.appendChild(el("span","",TIPS[si]));
+      var cpBtn=el("button","rf-btn","Copy prompt");
+      cpBtn.type="button";
+      cpBtn.onclick=function(){copy(fullPrompt,cpBtn)};
+      foot.appendChild(cpBtn);
+      sh.appendChild(foot);
+
+      card.appendChild(sh);
+    });
+
+    var fullVo=voLines.join("\n")+"\n[CTA] "+cta;
+    var hash="#"+topic.toLowerCase().replace(/[^a-z0-9]+/g,"")+" #reels #shortsvideo #aivideo";
+    var caption=hook+"\n\n"+cta+"\n\n"+hash;
+
+    var sum=el("div","rf-shot");
+    sum.appendChild(el("div","rf-k","Full Voiceover Script & Post Caption"));
+
+    var pAud=el("p","");
+    pAud.appendChild(el("b","","Music / Audio cue: "));
+    pAud.appendChild(document.createTextNode(tone.audio));
+    sum.appendChild(pAud);
+
+    var pUpg=el("p","");
+    pUpg.appendChild(el("b","","Pro upgrade tip: "));
+    pUpg.appendChild(document.createTextNode(pick(UPG)));
+    sum.appendChild(pUpg);
+
+    var btnRow=el("div","rf-chips");
+    var bAll=el("button","rf-btn","Copy all shot prompts");
+    bAll.type="button";
+    bAll.onclick=function(){copy(allPrompts.join("\n\n"),bAll)};
+
+    var bVo=el("button","rf-btn","Copy voiceover script");
+    bVo.type="button";
+    bVo.onclick=function(){copy(fullVo,bVo)};
+
+    var bCap=el("button","rf-btn","Copy post caption");
+    bCap.type="button";
+    bCap.onclick=function(){copy(caption,bCap)};
+
+    btnRow.appendChild(bAll);
+    btnRow.appendChild(bVo);
+    btnRow.appendChild(bCap);
+    sum.appendChild(btnRow);
+    card.appendChild(sum);
+
+    out.appendChild(card);
+  });
+};
+})();
+</script>
+</body>
+</html>
