@@ -1,283 +1,427 @@
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reel Forge — AI Short-Form Video Idea & Prompt Generator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="rf-app">
+    <header class="rf-header">
+      <h1>Reel Forge</h1>
+      <p>Generate short-form video concepts, hooks, shot lists, voiceovers, and ready-to-paste AI video prompts.</p>
+    </header>
 
-:root {
-  --rf-bg: #f6f7fb;
-  --rf-surface: #ffffff;
-  --rf-surface-alt: #f1f4f9;
-  --rf-border: #dce2ec;
-  --rf-text: #161b26;
-  --rf-muted: #556075;
-  --rf-primary: #2563eb;
-  --rf-primary-hover: #1d4ed8;
-  --rf-accent-bg: #eff6ff;
-  --rf-accent-border: #bfdbfe;
-  --rf-radius: 12px;
-}
+    <!-- Link & Text Inspiration -->
+    <section class="rf-panel">
+      <h2>1. Optional: Start From a Link or Article</h2>
+      <div class="rf-row">
+        <div class="rf-field rf-grow">
+          <label for="rf-url">Paste a webpage or YouTube URL</label>
+          <input id="rf-url" type="url" placeholder="https://example.com/article or https://youtu.be/..." />
+        </div>
+        <div class="rf-field rf-align-end">
+          <button id="rf-an-go" class="rf-btn" type="button">Analyze link</button>
+        </div>
+      </div>
+      <div id="rf-an-msg" class="rf-msg"></div>
 
-body {
-  margin: 0;
-  padding: 24px 16px 64px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-  background: var(--rf-bg);
-  color: var(--rf-text);
-  line-height: 1.55;
-}
+      <div id="rf-pastebox" style="display:none; margin-top: 12px;">
+        <div class="rf-field">
+          <label for="rf-paste">Paste the article or video description text manually</label>
+          <textarea id="rf-paste" rows="4" placeholder="Paste text here..."></textarea>
+        </div>
+        <button id="rf-paste-go" class="rf-btn" type="button">Use pasted text</button>
+      </div>
 
-.rf-app {
-  max-width: 920px;
-  margin: 0 auto;
-}
+      <div id="rf-an"></div>
+    </section>
 
-.rf-header {
-  margin-bottom: 24px;
-}
+    <!-- Core Concept & Brief -->
+    <section class="rf-panel">
+      <h2>2. Video Topic &amp; Core Settings</h2>
+      <div class="rf-grid">
+        <div class="rf-field rf-span-2">
+          <label for="rf-topic">Niche or topic *</label>
+          <input id="rf-topic" type="text" placeholder="e.g., Morning coffee routine, Personal finance tips, Skincare myths" />
+        </div>
 
-.rf-header h1 {
-  margin: 0 0 6px;
-  font-size: 2rem;
-  letter-spacing: -0.02em;
-}
+        <div class="rf-field rf-span-2">
+          <label for="rf-brief">Detailed brief (optional — follows your exact angle or story)</label>
+          <textarea id="rf-brief" rows="3" placeholder="Describe the specific story, product, or message you want..."></textarea>
+        </div>
 
-.rf-header p {
-  margin: 0;
-  color: var(--rf-muted);
-}
+        <div class="rf-field">
+          <label for="rf-genre">Genre / Format</label>
+          <select id="rf-genre">
+            <option value="auto">Auto-mix genres</option>
+            <option value="edu">Educational / Explainer</option>
+            <option value="story">Story / Drama</option>
+            <option value="comedy">Comedy / Skit</option>
+            <option value="vlog">Day in the Life / Vlog</option>
+            <option value="insp">Inspirational / Transformation</option>
+            <option value="emotional">Emotional / Gratitude</option>
+            <option value="ad">Product Ad / Commercial</option>
+            <option value="mystery">Mystery / Curiosity</option>
+            <option value="horror">Horror / Thriller</option>
+            <option value="scifi">Sci-Fi / Fantasy</option>
+            <option value="romance">Romance</option>
+            <option value="action">Action / Adventure</option>
+            <option value="custom">Custom (decide from brief)</option>
+          </select>
+        </div>
 
-.rf-panel {
-  background: var(--rf-surface);
-  border: 1px solid var(--rf-border);
-  border-radius: var(--rf-radius);
-  padding: 20px 22px;
-  margin-bottom: 18px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-}
+        <div class="rf-field">
+          <label for="rf-plat">Platform</label>
+          <select id="rf-plat">
+            <option value="Instagram Reels">Instagram Reels</option>
+            <option value="TikTok">TikTok</option>
+            <option value="YouTube Shorts">YouTube Shorts</option>
+            <option value="Facebook Reels">Facebook Reels</option>
+          </select>
+        </div>
 
-.rf-panel h2,
-.rf-panel h3 {
-  margin-top: 0;
-  margin-bottom: 14px;
-  font-size: 1.15rem;
-}
+        <div class="rf-field">
+          <label for="rf-len">Video length</label>
+          <select id="rf-len">
+            <option value="15">15 seconds</option>
+            <option value="30" selected>30 seconds</option>
+            <option value="45">45 seconds</option>
+            <option value="60">60 seconds</option>
+            <option value="c">Custom (10–90s)</option>
+          </select>
+        </div>
 
-.rf-details summary {
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 1.05rem;
-  user-select: none;
-}
+        <div id="rf-cwrap" class="rf-field" style="display:none;">
+          <label for="rf-clen">Custom seconds (10–90)</label>
+          <input id="rf-clen" type="number" min="10" max="90" value="30" />
+        </div>
 
-.rf-subpanel {
-  margin-top: 14px;
-  padding: 14px 16px;
-  background: var(--rf-surface-alt);
-  border: 1px solid var(--rf-border);
-  border-radius: 10px;
-}
+        <div class="rf-field">
+          <label for="rf-n">Number of ideas</label>
+          <select id="rf-n">
+            <option value="1">1 idea</option>
+            <option value="3" selected>3 ideas</option>
+            <option value="5">5 ideas</option>
+          </select>
+        </div>
 
-.rf-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 16px;
-}
+        <div class="rf-field">
+          <label for="rf-tool">Target AI video tool</label>
+          <select id="rf-tool">
+            <option value="flow">Google Flow (Veo 3.1)</option>
+            <option value="general">General Text-to-Video (Runway, Kling, Sora, etc.)</option>
+          </select>
+        </div>
+      </div>
+    </section>
 
-.rf-span-2 {
-  grid-column: span 2;
-}
+    <!-- Look, Tone & Strategy -->
+    <section class="rf-panel">
+      <h2>3. Style, Camera &amp; Strategy</h2>
+      <div class="rf-grid">
+        <div class="rf-field">
+          <label for="rf-style">Visual style</label>
+          <select id="rf-style">
+            <option value="Photorealistic">Photorealistic</option>
+            <option value="3D animation">3D animation</option>
+            <option value="Anime">Anime</option>
+            <option value="Surreal">Surreal</option>
+            <option value="Claymation">Claymation</option>
+            <option value="Retro film">Retro film</option>
+          </select>
+        </div>
 
-.rf-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-}
+        <div class="rf-field">
+          <label for="rf-tone">Mood / Tone</label>
+          <select id="rf-tone">
+            <option value="auto">Auto (match genre)</option>
+            <option value="cin">Cinematic &amp; Dramatic</option>
+            <option value="fun">Fun &amp; Upbeat</option>
+            <option value="edu">Clean &amp; Educational</option>
+            <option value="ins">Warm &amp; Inspiring</option>
+            <option value="mys">Moody &amp; Mysterious</option>
+            <option value="lux">Glossy &amp; Luxury</option>
+          </select>
+        </div>
 
-.rf-grow {
-  flex: 1 1 260px;
-}
+        <div class="rf-field">
+          <label for="rf-real">Realism level</label>
+          <select id="rf-real">
+            <option value="ultra">Ultra-realistic (natural skin &amp; physics)</option>
+            <option value="std">Standard</option>
+          </select>
+        </div>
 
-.rf-align-end {
-  align-self: flex-end;
-}
+        <div class="rf-field">
+          <label for="rf-ratio">Aspect ratio</label>
+          <select id="rf-ratio">
+            <option value="9:16" selected>9:16 (Vertical)</option>
+            <option value="16:9">16:9 (Horizontal)</option>
+            <option value="1:1">1:1 (Square)</option>
+          </select>
+        </div>
 
-.rf-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
+        <div class="rf-field">
+          <label for="rf-voice">Dialogue / Voiceover mode</label>
+          <select id="rf-voice">
+            <option value="off">Voiceover added later in editor (no on-screen speech)</option>
+            <option value="say">Character speaks dialogue in clip</option>
+          </select>
+        </div>
 
-.rf-field label {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--rf-text);
-}
+        <div class="rf-field">
+          <label for="rf-goal">Content goal</label>
+          <select id="rf-goal">
+            <option value="auto">General engagement</option>
+            <option value="grow">Grow followers</option>
+            <option value="edu">Teach something (saves &amp; shares)</option>
+            <option value="sell">Sell a product or service</option>
+            <option value="leads">Get leads or enquiries</option>
+            <option value="brand">Build brand trust</option>
+            <option value="fun">Entertain &amp; go viral</option>
+            <option value="ins">Inspire or motivate</option>
+            <option value="web">Drive traffic to a website</option>
+          </select>
+        </div>
 
-.rf-field input[type="text"],
-.rf-field input[type="url"],
-.rf-field input[type="number"],
-.rf-field input[type="password"],
-.rf-field select,
-.rf-field textarea {
-  width: 100%;
-  padding: 9px 12px;
-  font: inherit;
-  font-size: 0.95rem;
-  color: var(--rf-text);
-  background: #fff;
-  border: 1px solid var(--rf-border);
-  border-radius: 8px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
+        <div class="rf-field">
+          <label for="rf-aud">Target audience</label>
+          <input id="rf-aud" type="text" placeholder="e.g., Busy parents, First-time founders" />
+        </div>
 
-.rf-field input:focus,
-.rf-field select:focus,
-.rf-field textarea:focus {
-  outline: none;
-  border-color: var(--rf-primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
-}
+        <div class="rf-field">
+          <label for="rf-motive">Core message / Motive</label>
+          <input id="rf-motive" type="text" placeholder="e.g., Show how simple it is to start" />
+        </div>
 
-.rf-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.9rem;
-  font-weight: 500;
-  cursor: pointer;
-}
+        <div class="rf-field">
+          <label for="rf-brand">Brand or channel name</label>
+          <input id="rf-brand" type="text" placeholder="e.g., ReelForge" />
+        </div>
 
-.rf-actions {
-  margin-top: 18px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-}
+        <div class="rf-field">
+          <label for="rf-hookst">Hook style</label>
+          <select id="rf-hookst">
+            <option value="">Auto</option>
+            <option value="q">Curiosity question</option>
+            <option value="bold">Bold claim</option>
+            <option value="story">Personal story opener</option>
+            <option value="challenge">Challenge</option>
+            <option value="secret">Hidden secret</option>
+            <option value="pain">Pain-point callout</option>
+          </select>
+        </div>
+      </div>
+    </section>
 
-.rf-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 9px 15px;
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: #fff;
-  background: var(--rf-primary);
-  border: 1px solid transparent;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background 0.15s ease, opacity 0.15s ease;
-}
+    <!-- Character, Scene & Visual Precision -->
+    <details class="rf-panel rf-details">
+      <summary>4. Character, Scene &amp; Reference Image Details (Optional)</summary>
+      <div class="rf-grid" style="margin-top: 14px;">
+        <div class="rf-field">
+          <label for="rf-chmode">Main character</label>
+          <select id="rf-chmode">
+            <option value="auto">Auto-generate a consistent character</option>
+            <option value="custom">Describe my own character</option>
+            <option value="none">No people (objects &amp; scenery only)</option>
+          </select>
+        </div>
 
-.rf-btn:hover:not(:disabled) {
-  background: var(--rf-primary-hover);
-}
+        <div class="rf-field">
+          <label for="rf-chtxt">Custom character description</label>
+          <input id="rf-chtxt" type="text" placeholder="e.g., 30-year-old chef in a navy apron" />
+        </div>
 
-.rf-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
+        <div class="rf-field">
+          <label for="rf-subj">Key product or subject details</label>
+          <input id="rf-subj" type="text" placeholder="e.g., Matte black ceramic pour-over dripper" />
+        </div>
 
-.rf-btn-primary {
-  padding: 11px 22px;
-  font-size: 1rem;
-}
+        <div class="rf-field">
+          <label for="rf-set">Environment preset</label>
+          <select id="rf-set">
+            <option value="any">Any / Match topic</option>
+            <option value="home">Modern home</option>
+            <option value="urban">Busy city street</option>
+            <option value="office">Bright working office</option>
+            <option value="nature">Outdoors / Nature</option>
+            <option value="market">Local street market</option>
+          </select>
+        </div>
 
-.rf-btn-secondary {
-  background: var(--rf-surface-alt);
-  color: var(--rf-text);
-  border-color: var(--rf-border);
-}
+        <div class="rf-field">
+          <label for="rf-loc">Specific location or culture</label>
+          <input id="rf-loc" type="text" placeholder="e.g., Tokyo backstreet, Cozy Scandinavian kitchen" />
+        </div>
 
-.rf-btn-secondary:hover:not(:disabled) {
-  background: #e4e9f2;
-}
+        <div class="rf-field">
+          <label for="rf-time">Time of day</label>
+          <select id="rf-time">
+            <option value="">Any</option>
+            <option value="golden">Golden hour</option>
+            <option value="noon">Bright midday</option>
+            <option value="dusk">Blue hour / Dusk</option>
+            <option value="night">Night-time</option>
+            <option value="overcast">Soft overcast daylight</option>
+          </select>
+        </div>
 
-.rf-msg {
-  font-size: 0.9rem;
-  color: #b45309;
-  font-weight: 500;
-  margin-top: 6px;
-}
+        <div class="rf-field">
+          <label for="rf-cam">Camera style</label>
+          <select id="rf-cam">
+            <option value="">Varied dynamic shots</option>
+            <option value="close">Close-ups &amp; push-ins</option>
+            <option value="wide">Wide &amp; establishing shots</option>
+            <option value="vlog">Handheld vlog / POV</option>
+            <option value="drone">Aerial / Drone</option>
+            <option value="macro">Macro detail shots</option>
+          </select>
+        </div>
 
-/* Generated Output Cards */
-.rf-idea h3 {
-  font-size: 1.3rem;
-  margin-bottom: 8px;
-}
+        <div class="rf-field">
+          <label for="rf-pace">Motion pacing</label>
+          <select id="rf-pace">
+            <option value="">Balanced</option>
+            <option value="fast">Fast &amp; energetic</option>
+            <option value="slow">Calm &amp; slow</option>
+          </select>
+        </div>
 
-.rf-tag {
-  display: inline-block;
-  padding: 3px 10px;
-  margin: 0 6px 10px 0;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--rf-primary);
-  background: var(--rf-accent-bg);
-  border: 1px solid var(--rf-accent-border);
-  border-radius: 999px;
-}
+        <div class="rf-field">
+          <label for="rf-pal">Color palette</label>
+          <input id="rf-pal" type="text" placeholder="e.g., Warm terracotta, cream, and sage green" />
+        </div>
 
-.rf-k {
-  font-weight: 700;
-  color: var(--rf-text);
-}
+        <div class="rf-field">
+          <label for="rf-avoid">Must avoid (negative prompt)</label>
+          <input id="rf-avoid" type="text" placeholder="e.g., Blurry backgrounds, neon signs, crowds" />
+        </div>
 
-.rf-hook {
-  background: var(--rf-surface-alt);
-  border-left: 3px solid var(--rf-primary);
-  border-radius: 8px;
-  padding: 12px 14px;
-  margin: 12px 0;
-}
+        <div class="rf-field rf-span-2">
+          <label for="rf-extra">Extra director notes</label>
+          <div class="rf-row">
+            <input id="rf-extra" class="rf-grow" type="text" placeholder="e.g., Handheld smartphone feel, warm sunlight" />
+            <button id="rf-rn" class="rf-btn rf-btn-secondary" type="button">Randomize notes</button>
+          </div>
+        </div>
 
-.rf-shot {
-  background: #fafbfe;
-  border: 1px solid var(--rf-border);
-  border-radius: 10px;
-  padding: 14px 16px;
-  margin: 12px 0;
-}
+        <!-- Reference Image Uploader -->
+        <div class="rf-field">
+          <label for="rf-img">Reference image (stays local in browser)</label>
+          <input id="rf-img" type="file" accept="image/*" />
+        </div>
 
-.rf-shot p,
-.rf-idea > p {
-  margin: 7px 0;
-  font-size: 0.94rem;
-}
+        <div class="rf-field">
+          <label for="rf-imgrole">Use reference image as</label>
+          <select id="rf-imgrole">
+            <option value="char">Main character / model</option>
+            <option value="prod">Product</option>
+            <option value="place">Location / background</option>
+            <option value="style">Color &amp; lighting style</option>
+          </select>
+        </div>
 
-.rf-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 10px 0 12px;
-}
+        <div class="rf-field rf-span-2">
+          <label for="rf-imgdesc">What does the reference image show?</label>
+          <input id="rf-imgdesc" type="text" placeholder="e.g., Silver stainless-steel espresso tamper with walnut handle" />
+          <div id="rf-imgmsg" class="rf-msg"></div>
+          <img id="rf-prev" alt="Reference preview" style="display:none; max-width:180px; border-radius:8px; margin-top:8px;" />
+          <button id="rf-imgrm" class="rf-btn rf-btn-secondary" type="button" style="display:none; margin-top:8px;">Remove image</button>
+        </div>
+      </div>
+    </details>
 
-.rf-chip {
-  padding: 6px 12px;
-  font: inherit;
-  font-size: 0.85rem;
-  color: var(--rf-text);
-  background: var(--rf-surface-alt);
-  border: 1px solid var(--rf-border);
-  border-radius: 999px;
-  cursor: pointer;
-}
+    <!-- Generation Engine / AI Mode -->
+    <section class="rf-panel">
+      <h2>5. Generation Mode</h2>
+      <div class="rf-grid">
+        <div class="rf-field">
+          <label for="rf-mode">Engine mode</label>
+          <select id="rf-mode">
+            <option value="tpl">Built-in templates (offline / instant)</option>
+            <option value="ai">AI Writer (API / Proxy)</option>
+            <option value="paste">Manual AI Bridge (Copy &amp; Paste into Gemini/ChatGPT)</option>
+          </select>
+        </div>
 
-.rf-chip:hover {
-  border-color: var(--rf-primary);
-  background: var(--rf-accent-bg);
-}
+        <div id="rf-reswrap" class="rf-field" style="display:none;">
+          <label class="rf-check">
+            <input id="rf-research" type="checkbox" checked />
+            <span>Enable Google Search grounding (Gemini)</span>
+          </label>
+        </div>
+      </div>
 
-@media (max-width: 680px) {
-  .rf-grid {
-    grid-template-columns: 1fr;
-  }
+      <div id="rf-sitenote" class="rf-subpanel" style="display:none;">
+        <p>Using site-configured AI endpoint.</p>
+        <label class="rf-check">
+          <input id="rf-own" type="checkbox" />
+          <span>Use my own API key instead</span>
+        </label>
+      </div>
 
-  .rf-span-2 {
-    grid-column: span 1;
-  }
-}
+      <div id="rf-aiwrap" class="rf-subpanel" style="display:none;">
+        <div class="rf-grid">
+          <div class="rf-field">
+            <label for="rf-prov">AI Provider</label>
+            <select id="rf-prov">
+              <option value="gemini">Google Gemini</option>
+              <option value="oai">OpenAI-Compatible</option>
+            </select>
+          </div>
+
+          <div class="rf-field">
+            <label for="rf-key">API Key</label>
+            <input id="rf-key" type="password" placeholder="Paste your API key" />
+          </div>
+
+          <div class="rf-field">
+            <label for="rf-model">Model (optional for Gemini)</label>
+            <input id="rf-model" type="text" placeholder="e.g., gemini-2.5-flash or gpt-4o-mini" />
+          </div>
+
+          <div id="rf-basewrap" class="rf-field" style="display:none;">
+            <label for="rf-base">Base URL</label>
+            <input id="rf-base" type="url" placeholder="https://api.openai.com/v1" />
+          </div>
+        </div>
+
+        <div class="rf-row" style="margin-top: 10px;">
+          <label class="rf-check">
+            <input id="rf-remember" type="checkbox" />
+            <span>Remember key in this browser</span>
+          </label>
+          <button id="rf-forget" class="rf-btn rf-btn-secondary" type="button">Forget saved key</button>
+        </div>
+      </div>
+
+      <!-- Manual Copy-Paste Bridge -->
+      <div id="rf-bridge" class="rf-subpanel" style="display:none;">
+        <div class="rf-field">
+          <label for="rf-req">Step A: Copy this prompt into Gemini or ChatGPT</label>
+          <textarea id="rf-req" rows="5" readonly></textarea>
+        </div>
+        <button id="rf-req-copy" class="rf-btn" type="button">Copy AI request</button>
+
+        <div class="rf-field" style="margin-top: 12px;">
+          <label for="rf-rep">Step B: Paste the JSON reply from the AI here</label>
+          <textarea id="rf-rep" rows="5" placeholder='[{"title": "...", ...}]'></textarea>
+        </div>
+        <button id="rf-rep-go" class="rf-btn" type="button">Render pasted AI reply</button>
+      </div>
+
+      <div class="rf-actions">
+        <button id="rf-go" class="rf-btn rf-btn-primary" type="button">Generate ideas</button>
+        <div id="rf-msg" class="rf-msg"></div>
+      </div>
+    </section>
+
+    <!-- Generated Results -->
+    <main id="rf-out" aria-live="polite"></main>
+  </div>
+
+  <script src="reel-forge-script.js"></script>
+</body>
+</html>
