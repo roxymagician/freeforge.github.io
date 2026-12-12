@@ -1,0 +1,10 @@
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local environment / secrets if you add a worker or build step later
+.env
+.env.*
+*.local
