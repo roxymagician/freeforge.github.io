@@ -1,0 +1,283 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  --rf-bg: #f6f7fb;
+  --rf-surface: #ffffff;
+  --rf-surface-alt: #f1f4f9;
+  --rf-border: #dce2ec;
+  --rf-text: #161b26;
+  --rf-muted: #556075;
+  --rf-primary: #2563eb;
+  --rf-primary-hover: #1d4ed8;
+  --rf-accent-bg: #eff6ff;
+  --rf-accent-border: #bfdbfe;
+  --rf-radius: 12px;
+}
+
+body {
+  margin: 0;
+  padding: 24px 16px 64px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  background: var(--rf-bg);
+  color: var(--rf-text);
+  line-height: 1.55;
+}
+
+.rf-app {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.rf-header {
+  margin-bottom: 24px;
+}
+
+.rf-header h1 {
+  margin: 0 0 6px;
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+}
+
+.rf-header p {
+  margin: 0;
+  color: var(--rf-muted);
+}
+
+.rf-panel {
+  background: var(--rf-surface);
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius);
+  padding: 20px 22px;
+  margin-bottom: 18px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.rf-panel h2,
+.rf-panel h3 {
+  margin-top: 0;
+  margin-bottom: 14px;
+  font-size: 1.15rem;
+}
+
+.rf-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 1.05rem;
+  user-select: none;
+}
+
+.rf-subpanel {
+  margin-top: 14px;
+  padding: 14px 16px;
+  background: var(--rf-surface-alt);
+  border: 1px solid var(--rf-border);
+  border-radius: 10px;
+}
+
+.rf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.rf-span-2 {
+  grid-column: span 2;
+}
+
+.rf-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.rf-grow {
+  flex: 1 1 260px;
+}
+
+.rf-align-end {
+  align-self: flex-end;
+}
+
+.rf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rf-field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--rf-text);
+}
+
+.rf-field input[type="text"],
+.rf-field input[type="url"],
+.rf-field input[type="number"],
+.rf-field input[type="password"],
+.rf-field select,
+.rf-field textarea {
+  width: 100%;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--rf-text);
+  background: #fff;
+  border: 1px solid var(--rf-border);
+  border-radius: 8px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rf-field input:focus,
+.rf-field select:focus,
+.rf-field textarea:focus {
+  outline: none;
+  border-color: var(--rf-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.rf-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.rf-actions {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.rf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 15px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--rf-primary);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.rf-btn:hover:not(:disabled) {
+  background: var(--rf-primary-hover);
+}
+
+.rf-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.rf-btn-primary {
+  padding: 11px 22px;
+  font-size: 1rem;
+}
+
+.rf-btn-secondary {
+  background: var(--rf-surface-alt);
+  color: var(--rf-text);
+  border-color: var(--rf-border);
+}
+
+.rf-btn-secondary:hover:not(:disabled) {
+  background: #e4e9f2;
+}
+
+.rf-msg {
+  font-size: 0.9rem;
+  color: #b45309;
+  font-weight: 500;
+  margin-top: 6px;
+}
+
+/* Generated Output Cards */
+.rf-idea h3 {
+  font-size: 1.3rem;
+  margin-bottom: 8px;
+}
+
+.rf-tag {
+  display: inline-block;
+  padding: 3px 10px;
+  margin: 0 6px 10px 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--rf-primary);
+  background: var(--rf-accent-bg);
+  border: 1px solid var(--rf-accent-border);
+  border-radius: 999px;
+}
+
+.rf-k {
+  font-weight: 700;
+  color: var(--rf-text);
+}
+
+.rf-hook {
+  background: var(--rf-surface-alt);
+  border-left: 3px solid var(--rf-primary);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 12px 0;
+}
+
+.rf-shot {
+  background: #fafbfe;
+  border: 1px solid var(--rf-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin: 12px 0;
+}
+
+.rf-shot p,
+.rf-idea > p {
+  margin: 7px 0;
+  font-size: 0.94rem;
+}
+
+.rf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+
+.rf-chip {
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--rf-text);
+  background: var(--rf-surface-alt);
+  border: 1px solid var(--rf-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.rf-chip:hover {
+  border-color: var(--rf-primary);
+  background: var(--rf-accent-bg);
+}
+
+@media (max-width: 680px) {
+  .rf-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rf-span-2 {
+    grid-column: span 1;
+  }
+}
