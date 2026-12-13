@@ -1,8 +1,7 @@
 (() => {
   /* OWNER SETTINGS:
-     - Set `proxy: "https://your-worker-url"` to route AI requests through your Cloudflare Worker (recommended).
-     - Or paste a referrer-restricted Gemini key into `key: ""` for quick testing.
-     - `limit` sets the daily per-visitor AI run cap when using site-wide AI. */
+     - AI mode is optional and hidden by default.
+     - Users enable AI mode manually via #rf-mode and provide their own API key. */
   const RF_CONFIG = {
     provider: "gemini",
     key: "",
@@ -13,6 +12,20 @@
   };
 
   const $ = (id) => document.getElementById(id);
+  const on = (id, ev, fn) => {
+    const elNode = $(id);
+    if (elNode) elNode.addEventListener(ev, fn);
+  };
+  const val = (id, fallback = "") => {
+    const elNode = $(id);
+    return elNode ? elNode.value : fallback;
+  };
+  const checked = (id) => Boolean($(id)?.checked);
+  const show = (id, visible, displayVal = "block") => {
+    const elNode = $(id);
+    if (elNode) elNode.style.display = visible ? displayVal : "none";
+  };
+
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (arr) => {
     const copyArr = [...arr];
@@ -416,6 +429,8 @@
     return Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, k);
   };
 
+  const googleUrl = (q) => `https://www.google.com/search?q=${encodeURIComponent(clean(q))}`;
+
   const parseHTML = (html, url) => {
     const doc = new DOMParser().parseFromString(html, "text/html");
     const meta = (sel) => {
@@ -548,6 +563,7 @@
       : topWords(info.text, 6);
     const K = words[0] || T;
     const box = $("rf-an");
+    if (!box) return;
     box.textContent = "";
     const panel = el("div", "rf-panel");
 
@@ -567,8 +583,8 @@
       ["Description", (info.desc || "").slice(0, 300)],
       ["Main topics", words.join(", ")],
       ["Headings", info.heads.slice(0, 4).join(" · ")]
-    ].forEach(([labelText, val]) => {
-      if (val) line(panel, labelText, val);
+    ].forEach(([labelText, valTxt]) => {
+      if (valTxt) line(panel, labelText, valTxt);
     });
 
     panel.appendChild(el("div", "rf-k", "Idea angles around it (click one to use it as your subject)"));
@@ -587,7 +603,7 @@
     ].forEach((angle) => {
       const b = el("button", "rf-chip", angle);
       b.type = "button";
-      b.onclick = () => { $("rf-topic").value = angle; };
+      b.onclick = () => { if ($("rf-topic")) $("rf-topic").value = angle; };
       chips.appendChild(b);
     });
     panel.appendChild(chips);
@@ -595,13 +611,13 @@
 
     const genBtn = el("button", "rf-btn", "Generate ideas now");
     genBtn.type = "button";
-    genBtn.onclick = () => $("rf-go").click();
+    genBtn.onclick = () => $("rf-go")?.click();
     panel.appendChild(genBtn);
     box.appendChild(panel);
 
-    $("rf-topic").value = T;
-    if (!$("rf-subj").value && info.desc) $("rf-subj").value = info.desc.slice(0, 200);
-    if (!$("rf-extra").value) {
+    if ($("rf-topic")) $("rf-topic").value = T;
+    if ($("rf-subj") && !$("rf-subj").value && info.desc) $("rf-subj").value = info.desc.slice(0, 200);
+    if ($("rf-extra") && !$("rf-extra").value) {
       $("rf-extra").value = `Inspired by ${T}${info.domain ? ` (${info.domain})` : ""}. Make an original take, not a copy.`;
     }
   };
@@ -610,7 +626,7 @@
     const msg = $("rf-an-msg");
     let u = raw.trim();
     if (!u) {
-      msg.textContent = "Paste a link first.";
+      if (msg) msg.textContent = "Paste a link first.";
       return;
     }
     if (!/^https?:\/\//i.test(u)) u = "https://" + u;
@@ -618,12 +634,12 @@
     try {
       url = new URL(u);
     } catch {
-      msg.textContent = "That doesn’t look like a valid link.";
+      if (msg) msg.textContent = "That doesn’t look like a valid link.";
       return;
     }
-    $("rf-pastebox").style.display = "none";
-    msg.textContent = "Reading the link…";
-    $("rf-an-go").disabled = true;
+    show("rf-pastebox", false);
+    if (msg) msg.textContent = "Reading the link…";
+    if ($("rf-an-go")) $("rf-an-go").disabled = true;
 
     const info = {
       url: url.href,
@@ -657,26 +673,26 @@
       }
     } catch {}
 
-    $("rf-an-go").disabled = false;
+    if ($("rf-an-go")) $("rf-an-go").disabled = false;
     if (!info.title && !info.desc) {
-      msg.textContent = "I couldn’t read that page automatically. Many sites block this.";
-      $("rf-pastebox").style.display = "block";
+      if (msg) msg.textContent = "I couldn’t read that page automatically. Many sites block this.";
+      show("rf-pastebox", true);
       return;
     }
     info.text = info.text || [info.title, info.author, info.desc].join(" ");
-    msg.textContent = "";
+    if (msg) msg.textContent = "";
     showLink(info);
   };
 
-  $("rf-an-go").onclick = () => analyze($("rf-url").value);
-  $("rf-paste-go").onclick = () => {
-    const raw = $("rf-paste").value.trim();
+  on("rf-an-go", "click", () => analyze(val("rf-url")));
+  on("rf-paste-go", "click", () => {
+    const raw = val("rf-paste").trim();
     const t = clean(raw);
     if (t.length < 10) {
-      $("rf-an-msg").textContent = "Paste a little more text first.";
+      if ($("rf-an-msg")) $("rf-an-msg").textContent = "Paste a little more text first.";
       return;
     }
-    $("rf-an-msg").textContent = "";
+    if ($("rf-an-msg")) $("rf-an-msg").textContent = "";
     showLink({
       url: "",
       domain: "",
@@ -688,7 +704,7 @@
       heads: [],
       text: t
     });
-  };
+  });
 
   const LENS = [
     "35mm lens",
@@ -898,12 +914,21 @@
   const askFor = (im) => PERSON.includes(im.role)
     ? "You are analyzing a reference image for a video creator. Write a CHARACTER DESCRIPTION that a text-to-video model can reuse in every shot. Cover: apparent age range and gender presentation; build; skin tone; face shape and notable features; hair (color, length, style); eyes and eyebrows if visible; facial hair; expression; clothing item by item with colors and materials; accessories; pose; overall style. End with one identity line of at most 30 words that can be pasted into every prompt. Do not name or identify real people, and do not guess nationality or anything that is not visible. Plain text, no preamble, no bullet symbols, at most 120 words."
     : `Describe this image for a text-to-video prompt in 2 to 3 plain sentences. It will be used as: ${ROLES[im.role]}. For a product give shape, color, material and markings; for a place give layout, architecture, colors, lighting and time of day; for a style reference give color grading, lighting and mood. Do not name real people. No preamble.`;
-  const autoOk = () => { if (!$("rf-autoai").checked) return false; const c = readAiCfg(false); return Boolean(c.key || c.proxy); };
+
+  const isAiEnabled = () => val("rf-mode", "tpl") === "ai";
+  const autoOk = () => {
+    if (!isAiEnabled() || !checked("rf-autoai")) return false;
+    const c = readAiCfg(false);
+    return Boolean(c.key);
+  };
 
   const describeImg = async (im) => {
     const cfg = { ...readAiCfg(false), research: false };
-    if (!cfg.key && !cfg.proxy) { im.note = "No AI is connected. Use “Copy request for Gemini or ChatGPT” below, or type a description."; renderImgs(); return; }
-    if (cfg.site && !useQuota()) { im.note = "Today’s free AI limit for this site has been reached. Type a description or use your own key."; renderImgs(); return; }
+    if (!isAiEnabled() || !cfg.key) {
+      im.note = "AI help is optional and currently hidden/off. Select “Use AI with my own API key” above, type a description, or use “Copy request for Gemini or ChatGPT”.";
+      renderImgs();
+      return;
+    }
     im.busy = true;
     im.note = "Analyzing the image…";
     renderImgs();
@@ -912,7 +937,10 @@
       const txt = cfg.prov === "gemini" ? await callGemini(cfg, sysd, askFor(im), [im]) : await callOAI(cfg, sysd, askFor(im), [im]);
       im.desc = clean(txt).slice(0, PERSON.includes(im.role) ? 800 : 500);
       im.note = "Description written from the image. You can edit it.";
-      if (PERSON.includes(im.role) && !$("rf-chtxt").value.trim()) { $("rf-chtxt").value = im.desc.slice(0, 300); $("rf-chmode").value = "custom"; }
+      if (PERSON.includes(im.role) && $("rf-chtxt") && !$("rf-chtxt").value.trim()) {
+        $("rf-chtxt").value = im.desc.slice(0, 300);
+        if ($("rf-chmode")) $("rf-chmode").value = "custom";
+      }
     } catch (e) {
       im.note = `Couldn’t analyze the image: ${e?.message || "unknown error"}. You can type a description instead.`;
     }
@@ -922,6 +950,7 @@
 
   const renderImgs = () => {
     const box = $("rf-imglist");
+    if (!box) return;
     box.textContent = "";
     IMGS.forEach((im, idx) => {
       const row = el("div", "rf-shot");
@@ -943,21 +972,26 @@
       row.appendChild(lb);
       const ta = document.createElement("textarea");
       ta.rows = PERSON.includes(im.role) ? 4 : 2;
-      ta.placeholder = "Type a description, or tap “Analyze with AI”";
+      ta.placeholder = "Type a description, or switch mode to AI to analyze";
       ta.value = im.desc;
       ta.style.marginTop = "6px";
       ta.oninput = () => { im.desc = ta.value; };
       row.appendChild(ta);
-      const d = el("button", "rf-btn", im.busy ? "Analyzing…" : "✨ Analyze with AI");
-      d.type = "button"; d.disabled = Boolean(im.busy); d.style.marginTop = "6px";
-      d.onclick = () => describeImg(im);
+
+      if (isAiEnabled()) {
+        const d = el("button", "rf-btn", im.busy ? "Analyzing…" : "✨ Analyze with AI");
+        d.type = "button"; d.disabled = Boolean(im.busy); d.style.marginTop = "6px";
+        d.onclick = () => describeImg(im);
+        row.appendChild(d);
+      }
+
       const cq = el("button", "rf-btn", "Copy request for Gemini or ChatGPT");
       cq.type = "button"; cq.style.cssText = "margin:6px 0 0 6px";
       cq.onclick = () => copy(`${askFor(im)}\n\n(Attach the image before sending.)`, cq);
       const r = el("button", "rf-btn", "Remove");
       r.type = "button"; r.style.cssText = "margin:6px 0 0 6px";
       r.onclick = () => { IMGS = IMGS.filter((x) => x !== im); renderImgs(); };
-      row.appendChild(d); row.appendChild(cq); row.appendChild(r);
+      row.appendChild(cq); row.appendChild(r);
       if (im.note) { const nt = el("div", "rf-err", im.note); nt.style.fontSize = "13px"; row.appendChild(nt); }
       box.appendChild(row);
     });
@@ -965,53 +999,56 @@
 
   const readFile = (file) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(""); r.readAsDataURL(file); });
   const okType = (f) => /^image\/(jpeg|png|webp|gif|bmp|heic|heif)$/i.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(f.name);
-  $("rf-img").onchange = async () => {
+  on("rf-img", "change", async () => {
     const msg = $("rf-imgmsg");
-    msg.textContent = "";
+    if (msg) msg.textContent = "";
     try {
-      const files = [...($("rf-img").files || [])];
-      try { $("rf-img").value = ""; } catch {}
+      const files = [...($("rf-img")?.files || [])];
+      try { if ($("rf-img")) $("rf-img").value = ""; } catch {}
       const added = [];
       for (const file of files) {
-        if (IMGS.length >= 6) { msg.textContent = "You can add up to 6 images."; break; }
-        if (!okType(file)) { msg.textContent = `${file.name} isn’t a supported image. Please use JPG, PNG or WebP.`; continue; }
-        if (file.size > 30 * 1024 * 1024) { msg.textContent = `${file.name} is over 30 MB. Please choose a smaller photo.`; continue; }
+        if (IMGS.length >= 6) { if (msg) msg.textContent = "You can add up to 6 images."; break; }
+        if (!okType(file)) { if (msg) msg.textContent = `${file.name} isn’t a supported image. Please use JPG, PNG or WebP.`; continue; }
+        if (file.size > 30 * 1024 * 1024) { if (msg) msg.textContent = `${file.name} is over 30 MB. Please choose a smaller photo.`; continue; }
         const url = await readFile(file);
-        if (!url) { msg.textContent = `Couldn’t read ${file.name}. Please try again.`; continue; }
+        if (!url) { if (msg) msg.textContent = `Couldn’t read ${file.name}. Please try again.`; continue; }
         const p = await prepare(url, file.size);
-        if (p.err) { msg.textContent = `${file.name} can’t be opened by your browser (iPhone HEIC photos often can’t). Please save it as JPG or PNG and try again.`; continue; }
+        if (p.err) { if (msg) msg.textContent = `${file.name} can’t be opened by your browser (iPhone HEIC photos often can’t). Please save it as JPG or PNG and try again.`; continue; }
         const im = { name: file.name, url: p.url, mime: p.mime, data: p.data, look: p.look, role: DEFROLES[IMGS.length] || "style", desc: "", note: "", busy: false };
         IMGS.push(im);
         added.push(im);
       }
       renderImgs();
-      for (const im of added) { if (autoOk()) await describeImg(im); else im.note = "No AI is connected, so describe it yourself or use “Copy request for Gemini or ChatGPT”."; }
+      for (const im of added) {
+        if (autoOk()) await describeImg(im);
+        else im.note = "Describe this image in your own words, or choose “Use AI with my own API key” above.";
+      }
       renderImgs();
     } catch (e) {
-      msg.textContent = `Upload problem: ${e?.message || e}. Please try a different image.`;
+      if (msg) msg.textContent = `Upload problem: ${e?.message || e}. Please try a different image.`;
     }
-  };
+  });
 
-  $("rf-rn").onclick = () => {
-    $("rf-extra").value = shuffle(NOTES).slice(0, 2).join(". ");
-  };
-  $("rf-len").onchange = () => {
-    $("rf-cwrap").style.display = $("rf-len").value === "c" ? "" : "none";
-  };
+  on("rf-rn", "click", () => {
+    if ($("rf-extra")) $("rf-extra").value = shuffle(NOTES).slice(0, 2).join(". ");
+  });
+  on("rf-len", "change", () => {
+    show("rf-cwrap", val("rf-len") === "c", "");
+  });
 
   const getAcc = () => ({
-    subj: $("rf-subj").value.trim(),
-    chmode: $("rf-chmode").value,
-    chtxt: $("rf-chtxt").value.trim(),
-    loc: $("rf-loc").value.trim(),
-    time: $("rf-time").value,
-    pal: $("rf-pal").value.trim(),
-    avoid: $("rf-avoid").value.trim(),
-    pace: $("rf-pace").value,
-    ratio: $("rf-ratio").value,
-    hookst: $("rf-hookst").value,
-    cam: $("rf-cam").value,
-    brand: $("rf-brand").value.trim(),
+    subj: val("rf-subj").trim(),
+    chmode: val("rf-chmode", "auto"),
+    chtxt: val("rf-chtxt").trim(),
+    loc: val("rf-loc").trim(),
+    time: val("rf-time"),
+    pal: val("rf-pal").trim(),
+    avoid: val("rf-avoid").trim(),
+    pace: val("rf-pace"),
+    ratio: val("rf-ratio", "9:16"),
+    hookst: val("rf-hookst"),
+    cam: val("rf-cam"),
+    brand: val("rf-brand").trim(),
     img: IMGS.length > 0,
     imgs: IMGS.map((x) => ({ role: x.role, desc: x.desc.trim(), look: x.look || "" }))
   });
@@ -1023,69 +1060,44 @@
 
   const vals = (t, L) => ({
     t,
-    tone: $("rf-tone").value,
-    style: $("rf-style").value,
-    plat: $("rf-plat").value,
-    extra: $("rf-extra").value.trim(),
-    real: $("rf-real").value,
-    setting: $("rf-set").value,
-    tool: $("rf-tool").value,
-    voice: $("rf-voice").value,
+    tone: val("rf-tone", "auto"),
+    style: val("rf-style", "Photorealistic"),
+    plat: val("rf-plat", "Instagram Reels"),
+    extra: val("rf-extra").trim(),
+    real: val("rf-real", "ultra"),
+    setting: val("rf-set", "any"),
+    tool: val("rf-tool", "flow"),
+    voice: val("rf-voice", "vo"),
     L,
-    aud: $("rf-aud").value.trim(),
-    goal: $("rf-goal").value,
-    motive: $("rf-motive").value.trim(),
+    aud: val("rf-aud").trim(),
+    goal: val("rf-goal", "auto"),
+    motive: val("rf-motive").trim(),
     acc: getAcc()
   });
 
   const shotText = (x) => `SHOT ${x.time}\nPROMPT: ${x.ai_prompt}\nVOICEOVER: ${x.voiceover}`;
 
-  const useQuota = () => {
-    const lim = RF_CONFIG.limit ?? 8;
-    const d = new Date().toISOString().slice(0, 10);
-    let q = { d, n: 0 };
-    try {
-      q = JSON.parse(localStorage.getItem("rf_use") || "null") || q;
-      if (q.d !== d) q = { d, n: 0 };
-      if (q.n >= lim) return false;
-      q.n += 1;
-      localStorage.setItem("rf_use", JSON.stringify(q));
-    } catch {}
-    return true;
-  };
-
   const readAiCfg = (persist = false) => {
-    const site = Boolean(RF_CONFIG.key || RF_CONFIG.proxy) && !$("rf-own").checked;
-    const p = $("rf-prov").value;
-    const cfg = site
-      ? {
-          site: true,
-          prov: RF_CONFIG.provider || "gemini",
-          key: RF_CONFIG.key,
-          proxy: RF_CONFIG.proxy,
-          model: RF_CONFIG.model || "",
-          base: RF_CONFIG.base || "",
-          research: $("rf-research").checked
-        }
-      : {
-          site: false,
-          prov: p,
-          key: $("rf-key").value.trim(),
-          proxy: "",
-          model: $("rf-model").value.trim(),
-          base: $("rf-base").value.trim(),
-          research: $("rf-research").checked
-        };
+    const p = val("rf-prov", "gemini");
+    const cfg = {
+      site: false,
+      prov: p,
+      key: val("rf-key").trim(),
+      proxy: "",
+      model: val("rf-model").trim(),
+      base: val("rf-base").trim(),
+      research: checked("rf-research")
+    };
     if (!cfg.model && cfg.prov === "gemini") cfg.model = "gemini-3.8-flash";
     if (cfg.prov !== "gemini" && !cfg.base) cfg.base = "https://api.openai.com/v1";
     if (persist) {
       try {
-        if (!site && $("rf-remember").checked) {
+        if (checked("rf-remember") && cfg.key) {
           localStorage.setItem("rf_ai", JSON.stringify({
             prov: p,
             key: cfg.key,
-            model: $("rf-model").value.trim(),
-            base: $("rf-base").value.trim()
+            model: val("rf-model").trim(),
+            base: val("rf-base").trim()
           }));
         }
       } catch {}
@@ -1093,39 +1105,77 @@
     return cfg;
   };
 
+  /* Ensure #rf-mode exists with the exact options and stays in default 'tpl' mode so AI panels stay hidden */
+  const initModeSelect = () => {
+    const desiredOptions = [
+      { value: "tpl", text: "Built-in templates + Google.com help (Default)", selected: true },
+      { value: "ai", text: "Use AI with my own API key (Optional)", selected: false },
+      { value: "paste", text: "Copy-paste prompt for Gemini / ChatGPT", selected: false }
+    ];
+
+    let sel = $("rf-mode");
+    if (!sel) {
+      sel = document.createElement("select");
+      sel.id = "rf-mode";
+      const wrap = el("div", "rf-field");
+      const lbl = el("label", null, "Idea generation mode");
+      lbl.htmlFor = "rf-mode";
+      wrap.appendChild(lbl);
+      wrap.appendChild(sel);
+
+      const anchor = $("rf-aiwrap") || $("rf-sitenote") || $("rf-go");
+      if (anchor && anchor.parentNode) {
+        anchor.parentNode.insertBefore(wrap, anchor);
+      }
+    }
+
+    sel.textContent = "";
+    desiredOptions.forEach((opt) => {
+      const o = document.createElement("option");
+      o.value = opt.value;
+      o.textContent = opt.text;
+      if (opt.selected) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.value = "tpl";
+  };
+
   const syncAI = () => {
-    if ($("rf-mode").value !== "paste") $("rf-bridge").style.display = "none";
-    const ai = $("rf-mode").value === "ai";
-    const site = Boolean(RF_CONFIG.key || RF_CONFIG.proxy);
-    const own = $("rf-own").checked;
-    const g = $("rf-prov").value === "gemini";
-    $("rf-sitenote").style.display = ai && site ? "block" : "none";
-    $("rf-aiwrap").style.display = ai && (!site || own) ? "block" : "none";
-    $("rf-basewrap").style.display = g ? "none" : "block";
-    $("rf-reswrap").style.display = g ? "block" : "none";
+    const mode = val("rf-mode", "tpl");
+    const ai = mode === "ai";
+    const paste = mode === "paste";
+    const g = val("rf-prov", "gemini") === "gemini";
+
+    // Keep AI and copy-paste sections hidden unless explicitly chosen by the user
+    show("rf-bridge", paste, "block");
+    show("rf-sitenote", false);
+    show("rf-aiwrap", ai, "block");
+    show("rf-basewrap", ai && !g, "block");
+    show("rf-reswrap", ai && g, "block");
+    renderImgs();
   };
 
-  $("rf-mode").onchange = syncAI;
-  $("rf-prov").onchange = syncAI;
-  $("rf-own").onchange = syncAI;
-  $("rf-forget").onclick = () => {
+  initModeSelect();
+  on("rf-mode", "change", syncAI);
+  on("rf-prov", "change", syncAI);
+  on("rf-own", "change", syncAI);
+  on("rf-forget", "click", () => {
     try { localStorage.removeItem("rf_ai"); } catch {}
-    $("rf-key").value = "";
-    $("rf-remember").checked = false;
-  };
+    if ($("rf-key")) $("rf-key").value = "";
+    if ($("rf-remember")) $("rf-remember").checked = false;
+  });
 
+  // Restore saved API key fields silently without opening the AI box
   try {
     const sv = JSON.parse(localStorage.getItem("rf_ai") || "null");
     if (sv?.key) {
-      $("rf-prov").value = sv.prov || "gemini";
-      $("rf-key").value = sv.key;
-      $("rf-model").value = sv.model || "";
-      $("rf-base").value = sv.base || "";
-      $("rf-remember").checked = true;
-      $("rf-mode").value = "ai";
+      if ($("rf-prov")) $("rf-prov").value = sv.prov || "gemini";
+      if ($("rf-key")) $("rf-key").value = sv.key;
+      if ($("rf-model")) $("rf-model").value = sv.model || "";
+      if ($("rf-base")) $("rf-base").value = sv.base || "";
+      if ($("rf-remember")) $("rf-remember").checked = true;
     }
   } catch {}
-  if (RF_CONFIG.key || RF_CONFIG.proxy) $("rf-mode").value = "ai";
   syncAI();
 
   const post = async (url, headers, body) => {
@@ -1162,13 +1212,11 @@
         generationConfig: { temperature: 1 }
       };
       if (tools) b.tools = [{ google_search: {} }];
-      return cfg.proxy
-        ? post(cfg.proxy, { "Content-Type": "application/json" }, { model, request: b })
-        : post(
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-            { "Content-Type": "application/json", "x-goog-api-key": cfg.key },
-            b
-          );
+      return post(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        { "Content-Type": "application/json", "x-goog-api-key": cfg.key },
+        b
+      );
     };
 
     let j;
@@ -1265,7 +1313,7 @@
     if (a.chmode !== "none" || !a.img) {
       o.push("The character field is one sentence describing the main character exactly as used in every prompt.");
     }
-    if (v.paste || ($("rf-prov").value === "gemini" && useResearch)) {
+    if (v.paste || (val("rf-prov") === "gemini" && useResearch)) {
       o.push("First research the subject (use web search if you have it), the genre’s best practices and what is currently working on short-form video, then apply what you learn. Prefer real, current details over generic advice.");
     }
     o.push(`Return a JSON array of ${n} objects with exactly these keys: [{"title":"","format":"the genre and story structure used","hook":"","character":"","image_descriptions":[{"image":1,"description":""}],"reference_prompts":["prompt to generate a still reference image of the character or product"],"shots":[{"visual":"plain-language description","ai_prompt":"","backup_prompt":"shorter simpler prompt","voiceover":"","on_screen_text":"","sound":"sound effects and ambience","tip":"one director tip"}],"audio":"music direction","cta":"","caption":"","hashtags":["#..."]}]. Each idea must have exactly 5 shots.`);
@@ -1411,6 +1459,12 @@
       gg.tips.forEach((x) => strat.push(["Goal tip", x]));
     }
 
+    const googleHelps = [
+      { label: `Search Google.com for "${t}" ideas & trends`, url: googleUrl(`${t} ${plat} video ideas`) },
+      { label: `Search Google.com for viral hooks about "${t}"`, url: googleUrl(`${t} viral hooks short video`) },
+      { label: `Search Google.com for top questions people ask about "${t}"`, url: googleUrl(`common questions about ${t}`) }
+    ];
+
     return {
       title: rep(f.title, t),
       format: f.format,
@@ -1420,6 +1474,7 @@
       len: L,
       steps,
       upgrades: shuffle(UPG).slice(0, 3),
+      googleHelps,
       hook,
       shots,
       audio: T.audio,
@@ -1475,6 +1530,7 @@
       len: v.L,
       steps: base.steps,
       upgrades: base.upgrades,
+      googleHelps: base.googleHelps,
       strategy: base.strategy,
       hook: clean(x.hook) || base.hook,
       shots,
@@ -1488,13 +1544,13 @@
   const askAI = async (cfg, v, brief, n) => {
     RES = null;
     const gsel = $("rf-genre");
-    const gl = gsel.options[gsel.selectedIndex].text;
+    const gl = gsel && gsel.options ? gsel.options[gsel.selectedIndex].text : "Auto";
     const spec = buildSpec(v, brief, n, gl, Boolean(cfg.research));
     const images = IMGS.map(({ mime, data }) => ({ mime, data }));
     const txt = cfg.prov === "gemini" ? await callGemini(cfg, SYS, spec, images) : await callOAI(cfg, SYS, spec, images);
     const arr = parseAI(txt);
     if (!arr.length) throw new Error("The AI reply wasn’t in the expected format. Please try again.");
-    const base = mkBuild(pickF(1, gsel.value)[0], v);
+    const base = mkBuild(pickF(1, val("rf-genre", "auto"))[0], v);
     return arr.slice(0, n).map((x) => fromAI(x, base, v));
   };
 
@@ -1521,7 +1577,7 @@
       panel.appendChild(f);
     }
     const out = $("rf-out");
-    out.insertBefore(panel, out.firstChild);
+    if (out) out.insertBefore(panel, out.firstChild);
   };
 
   const showScore = (t) => {
@@ -1533,13 +1589,13 @@
       [a.img, 10, "Add your own image so the character, product or place looks exactly right."],
       [Boolean(a.subj || a.img), 18, "Describe the key subject or product: shape, color, material, size."],
       [Boolean(a.loc), 10, "Add a location so settings and details look culturally accurate."],
-      [Boolean($("rf-aud").value.trim()), 6, "Add a target audience."],
-      [$("rf-goal").value !== "auto", 6, "Choose what you want from the video."],
-      [Boolean($("rf-motive").value.trim()), 4, "Add the motive behind the video."],
+      [Boolean(val("rf-aud").trim()), 6, "Add a target audience."],
+      [val("rf-goal", "auto") !== "auto", 6, "Choose what you want from the video."],
+      [Boolean(val("rf-motive").trim()), 4, "Add the motive behind the video."],
       [a.chmode !== "auto" || Boolean(hasRole(a, ["char", "avatar"])), 8, "Choose or describe the main character, or pick no people."],
       [Boolean(a.time || a.pal), 6, "Pick a time of day or a color palette."],
       [Boolean(a.avoid), 4, "List anything the video must avoid."],
-      [Boolean($("rf-extra").value.trim()), 4, "Add notes about mood or style."],
+      [Boolean(val("rf-extra").trim()), 4, "Add notes about mood or style."],
       [Boolean(a.cam || a.pace), 4, "Pick a camera style or pacing."],
       [Boolean(a.brand), 3, "Add your brand or channel name."],
       [Boolean(a.hookst), 3, "Pick a hook style."]
@@ -1557,7 +1613,7 @@
       box.appendChild(el("div", null, "Great. Your inputs cover everything the prompts need."));
     }
     const out = $("rf-out");
-    out.insertBefore(box, out.firstChild);
+    if (out) out.insertBefore(box, out.firstChild);
   };
 
   const asText = (i) => {
@@ -1570,6 +1626,7 @@
 
   const render = (list) => {
     const out = $("rf-out");
+    if (!out) return;
     out.textContent = "";
     list.forEach((i, n) => {
       const c = el("div", "rf-panel rf-idea");
@@ -1591,6 +1648,22 @@
         sb.appendChild(el("div", "rf-k", "Strategy for this reel"));
         i.strategy.forEach((r) => sb.appendChild(el("div", null, `${r[0]}: ${r[1]}`)));
         c.appendChild(sb);
+      }
+
+      if (i.googleHelps?.length) {
+        const gb = el("div", "rf-hook");
+        gb.appendChild(el("div", "rf-k", "Google.com research helpers"));
+        i.googleHelps.forEach((gItem) => {
+          const row = el("div");
+          const a = document.createElement("a");
+          a.href = gItem.url;
+          a.target = "_blank";
+          a.rel = "noopener";
+          a.textContent = gItem.label;
+          row.appendChild(a);
+          gb.appendChild(row);
+        });
+        c.appendChild(gb);
       }
 
       if (i.imgNote) {
@@ -1689,6 +1762,7 @@
   const showSubject = (a, sources) => {
     SA = a;
     const box = $("rf-sa");
+    if (!box) return;
     box.textContent = "";
     const p = el("div", "rf-panel");
     p.appendChild(el("div", "rf-k", "What I found about your subject"));
@@ -1700,7 +1774,7 @@
     if (a.angles.length) {
       p.appendChild(el("div", "rf-k", "Fresh angles (click one to use it as your brief)"));
       const ch = el("div", "rf-chips");
-      a.angles.forEach((x) => { const b = el("button", "rf-chip", x); b.type = "button"; b.onclick = () => { $("rf-brief").value = x; }; ch.appendChild(b); });
+      a.angles.forEach((x) => { const b = el("button", "rf-chip", x); b.type = "button"; b.onclick = () => { if ($("rf-brief")) $("rf-brief").value = x; }; ch.appendChild(b); });
       p.appendChild(ch);
     }
     if (sources?.length) {
@@ -1709,17 +1783,33 @@
     }
     p.appendChild(el("p", null, "Always double-check facts before you publish."));
     box.appendChild(p);
-    if (!$("rf-subj").value && a.visual_details.length) $("rf-subj").value = a.visual_details.join("; ").slice(0, 220);
-    if (!$("rf-aud").value && a.audience) $("rf-aud").value = a.audience.slice(0, 120);
+    if ($("rf-subj") && !$("rf-subj").value && a.visual_details.length) $("rf-subj").value = a.visual_details.join("; ").slice(0, 220);
+    if ($("rf-aud") && !$("rf-aud").value && a.audience) $("rf-aud").value = a.audience.slice(0, 120);
   };
-  const saPasteBox = (gurl) => {
+  const saPasteBox = (gurl, s) => {
     const box = $("rf-sa");
+    if (!box) return;
     box.textContent = "";
     const p = el("div", "rf-panel");
-    const l = document.createElement("a");
-    l.href = gurl; l.target = "_blank"; l.rel = "noopener"; l.textContent = "Open the Google results for your subject";
-    p.appendChild(l);
-    p.appendChild(el("div", null, "Paste titles, snippets or text you found:"));
+    p.appendChild(el("div", "rf-k", "Google.com Research Helper"));
+
+    const links = [
+      { label: `Search Google.com for "${s}"`, url: gurl },
+      { label: `Search Google.com for "${s}" tips & facts`, url: googleUrl(`${s} tips and facts`) },
+      { label: `Search Google.com for "${s}" video ideas`, url: googleUrl(`${s} short video ideas`) }
+    ];
+    links.forEach((item) => {
+      const row = el("div");
+      const l = document.createElement("a");
+      l.href = item.url;
+      l.target = "_blank";
+      l.rel = "noopener";
+      l.textContent = item.label;
+      row.appendChild(l);
+      p.appendChild(row);
+    });
+
+    p.appendChild(el("div", null, "Paste titles, snippets, or notes you found on Google.com:"));
     const ta = document.createElement("textarea");
     ta.rows = 4; ta.id = "rf-sa-paste";
     p.appendChild(ta);
@@ -1727,29 +1817,30 @@
     b.type = "button"; b.style.marginTop = "8px";
     b.onclick = () => {
       const t = clean(ta.value);
-      if (t.length < 20) { $("rf-sa-msg").textContent = "Paste a little more text first."; return; }
-      $("rf-sa-msg").textContent = "";
+      if (t.length < 20) { if ($("rf-sa-msg")) $("rf-sa-msg").textContent = "Paste a little more text first."; return; }
+      if ($("rf-sa-msg")) $("rf-sa-msg").textContent = "";
       showSubject({ summary: t.slice(0, 300), key_facts: [], visual_details: [], audience: "", keywords: topWords(t, 8), angles: [] }, []);
     };
     p.appendChild(b);
     box.appendChild(p);
   };
-  $("rf-topic").addEventListener("input", () => { SA = null; });
-  $("rf-sa-go").onclick = async () => {
-    const s = $("rf-topic").value.trim() || $("rf-brief").value.trim();
+  on("rf-topic", "input", () => { SA = null; });
+  on("rf-sa-go", "click", async () => {
+    const s = val("rf-topic").trim() || val("rf-brief").trim();
     const m = $("rf-sa-msg");
-    if (!s) { m.textContent = "Type your subject first."; return; }
-    const gurl = `https://www.google.com/search?q=${encodeURIComponent(s)}`;
+    if (!s) { if (m) m.textContent = "Type your subject first."; return; }
+    const gurl = googleUrl(s);
     const cfg = { ...readAiCfg(false), research: true };
-    if (!cfg.key && !cfg.proxy) {
+
+    if (!isAiEnabled() || !cfg.key) {
       try { window.open(gurl, "_blank", "noopener"); } catch {}
-      m.textContent = "No AI connection is set up, so I opened Google for you. Paste what you find and I’ll turn it into notes.";
-      saPasteBox(gurl);
+      if (m) m.textContent = "Opened Google.com for your subject. Paste anything useful below to turn it into notes, or choose “Use AI with my own API key” above.";
+      saPasteBox(gurl, s);
       return;
     }
-    if (cfg.site && !useQuota()) { m.textContent = "Today’s free AI limit for this site has been reached. Tick “Use my own key instead” in the AI box."; return; }
-    m.textContent = "Researching your subject on Google…";
-    $("rf-sa-go").disabled = true;
+
+    if (m) m.textContent = "Researching your subject on Google…";
+    if ($("rf-sa-go")) $("rf-sa-go").disabled = true;
     RES = null;
     try {
       const spec = `Subject: ${s}\nResearch this subject on Google. Return JSON with these keys: summary (2 to 3 sentences), key_facts (up to 6 short verified facts), visual_details (up to 6 details of what it looks like that help write video prompts), audience (who is interested in it), keywords (up to 8), angles (up to 6 original short-video angles).`;
@@ -1759,102 +1850,100 @@
       const sources = (RES?.sources || []).filter((w) => /^https?:\/\//i.test(w?.uri || ""));
       RES = null;
       showSubject({ summary: clean(String(o.summary || "")), key_facts: listOf(o.key_facts), visual_details: listOf(o.visual_details), audience: clean(String(o.audience || "")), keywords: listOf(o.keywords), angles: listOf(o.angles) }, sources);
-      m.textContent = cfg.prov === "gemini" ? "" : "Note: this provider can’t search Google, so these notes come from the AI’s own knowledge.";
+      if (m) m.textContent = cfg.prov === "gemini" ? "" : "Note: this provider can’t search Google, so these notes come from the AI’s own knowledge.";
     } catch (e) {
-      m.textContent = `Couldn’t analyze the subject automatically: ${e?.message || "unknown error"}. Use the Google results instead.`;
-      saPasteBox(gurl);
+      if (m) m.textContent = `Couldn’t analyze the subject automatically: ${e?.message || "unknown error"}. Use the Google.com results instead.`;
+      saPasteBox(gurl, s);
     }
-    $("rf-sa-go").disabled = false;
-  };
+    if ($("rf-sa-go")) $("rf-sa-go").disabled = false;
+  });
 
-  $("rf-req-copy").onclick = () => copy($("rf-req").value, $("rf-req-copy"));
-  $("rf-rep-go").onclick = () => {
+  on("rf-req-copy", "click", () => copy(val("rf-req"), $("rf-req-copy")));
+  on("rf-rep-go", "click", () => {
     const m = $("rf-msg");
-    const arr = parseAI($("rf-rep").value.trim());
+    const arr = parseAI(val("rf-rep").trim());
     if (!PB) {
-      m.textContent = "Click Generate ideas first.";
+      if (m) m.textContent = "Click Generate ideas first.";
       return;
     }
     if (!arr.length) {
-      m.textContent = "I couldn’t read that reply. Paste the whole JSON reply from the AI, or ask it to “reply with the JSON only”.";
+      if (m) m.textContent = "I couldn’t read that reply. Paste the whole JSON reply from the AI, or ask it to “reply with the JSON only”.";
       return;
     }
-    const base = mkBuild(pickF(1, $("rf-genre").value)[0], PB.v);
+    const base = mkBuild(pickF(1, val("rf-genre", "auto"))[0], PB.v);
     const list = arr.slice(0, 5).map((x) => fromAI(x, base, PB.v));
-    m.textContent = "";
+    if (m) m.textContent = "";
     RES = null;
     render(list);
     showScore(PB.t);
-    $("rf-go").textContent = "Generate new ideas";
-  };
+    if ($("rf-go")) $("rf-go").textContent = "Generate new ideas";
+  });
 
-  $("rf-go").onclick = async () => {
-    let t = $("rf-topic").value.trim();
-    const brief = $("rf-brief").value.trim();
+  on("rf-go", "click", async () => {
+    let t = val("rf-topic").trim();
+    const brief = val("rf-brief").trim();
     const m = $("rf-msg");
-    const ai = $("rf-mode").value === "ai";
+    const mode = val("rf-mode", "tpl");
+    const ai = mode === "ai";
     const btn = $("rf-go");
     let list = null;
 
-    if (!t && !(brief && $("rf-mode").value !== "tpl")) {
-      m.textContent = "Please enter a subject first.";
+    if (!t && !brief) {
+      if (m) m.textContent = "Please enter a subject first.";
       return;
     }
     if (!t) t = brief.split(/[.!?\n]/)[0].slice(0, 80);
 
-    const L = $("rf-len").value === "c"
-      ? parseInt($("rf-clen").value, 10)
-      : parseInt($("rf-len").value, 10);
+    const lenVal = val("rf-len", "30");
+    const L = lenVal === "c"
+      ? parseInt(val("rf-clen", "30"), 10)
+      : parseInt(lenVal, 10);
     if (!(L >= 10 && L <= 90)) {
-      m.textContent = "Please enter a video length between 10 and 90 seconds.";
+      if (m) m.textContent = "Please enter a video length between 10 and 90 seconds.";
       return;
     }
 
-    m.textContent = "";
-    const n = parseInt($("rf-n").value, 10);
+    if (m) m.textContent = "";
+    const n = parseInt(val("rf-n", "3"), 10) || 3;
     const v = vals(t, L);
 
-    if ($("rf-mode").value === "paste") {
+    if (mode === "paste") {
       const gs = $("rf-genre");
-      const gl = gs.options[gs.selectedIndex].text;
+      const gl = gs && gs.options ? gs.options[gs.selectedIndex].text : "Auto";
       v.paste = true;
       PB = { v, t };
-      $("rf-req").value = `${SYS}\n\n${buildSpec(v, brief, Math.min(n, 5), gl, $("rf-research").checked)}`;
-      $("rf-rep").value = "";
-      $("rf-bridge").style.display = "block";
-      m.textContent = "Copy the request below into Gemini or ChatGPT, then paste its reply back here.";
+      if ($("rf-req")) $("rf-req").value = `${SYS}\n\n${buildSpec(v, brief, Math.min(n, 5), gl, checked("rf-research"))}`;
+      if ($("rf-rep")) $("rf-rep").value = "";
+      show("rf-bridge", true, "block");
+      if (m) m.textContent = "Copy the request below into Gemini or ChatGPT, then paste its reply back here.";
       return;
     }
 
     if (ai) {
       const cfg = readAiCfg(true);
-      if (!cfg.key && !cfg.proxy) {
-        m.textContent = "Add your AI key in the AI mode box, or switch to Built-in templates.";
+      if (!cfg.key) {
+        if (m) m.textContent = "Enter your API key in the optional AI section to use AI mode, or switch back to Built-in templates.";
         return;
       }
-      if (cfg.site && !useQuota()) {
-        m.textContent = "Today’s free AI limit for this site has been reached. Tick “Use my own key instead” in the AI box, or switch to Built-in templates.";
-        return;
-      }
-      btn.disabled = true;
-      m.textContent = "Researching and writing your ideas. This can take 10 to 40 seconds…";
+      if (btn) btn.disabled = true;
+      if (m) m.textContent = "Researching and writing your ideas with your API key…";
       try {
         list = await askAI(cfg, v, brief, Math.min(n, 5));
-        m.textContent = "";
+        if (m) m.textContent = "";
       } catch (e) {
         RES = null;
         const msgText = e?.message || "unknown error";
-        m.textContent = `The AI request didn’t work: ${msgText}. Showing built-in template ideas instead.${cfg.site && (e.status === 429 || /quota|rate/i.test(msgText)) ? " The site’s free AI quota may be used up. Tick “Use my own key instead” to continue with your own key." : ""}`;
+        if (m) m.textContent = `The AI request didn’t work: ${msgText}. Showing built-in template ideas with Google.com helpers instead.`;
       }
-      btn.disabled = false;
+      if (btn) btn.disabled = false;
     }
 
     if (!list) {
-      list = pickF(n, $("rf-genre").value).map((f) => mkBuild(f, v));
+      list = pickF(n, val("rf-genre", "auto")).map((f) => mkBuild(f, v));
     }
     render(list);
     if (list && RES) showResearch();
     showScore(t);
-    btn.textContent = "Generate new ideas";
-  };
+    if (btn) btn.textContent = "Generate new ideas";
+  });
 })();
