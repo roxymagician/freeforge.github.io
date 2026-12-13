@@ -43,6 +43,7 @@
     "Claymation": "claymation stop-motion look, handmade textures",
     "Retro film": "retro 16mm film grain, warm faded colors"
   };
+  const DEFAULT_STYLE = "clean modern visuals, natural motion, crisp focus";
 
   const TONES = {
     cin: { light: "dramatic cinematic lighting, deep contrast", audio: "Epic cinematic build with a bass hit on the hook" },
@@ -382,8 +383,9 @@
   };
 
   const pickF = (n, g) => {
+    const safeN = Math.max(1, parseInt(n, 10) || 1);
     const by = (k) => shuffle(F.filter((item) => item.g === k));
-    let pool;
+    let pool = [];
     if (g && g !== "auto" && g !== "custom") {
       pool = by(g);
       (REL[g] || []).forEach((k) => {
@@ -391,14 +393,14 @@
       });
     } else {
       const lists = shuffle(Object.keys(GEN)).map(by);
-      pool = [];
       for (let r = 0; r < 4; r++) {
         lists.forEach((l) => {
           if (l[r]) pool.push(l[r]);
         });
       }
     }
-    return Array.from({ length: n }, (_, i) => pool[i % pool.length]);
+    if (!pool.length) pool = shuffle(F);
+    return Array.from({ length: safeN }, (_, i) => pool[i % pool.length]);
   };
 
   const STOP = new Set("the and for with that this from your you are was were have has had not but all can will just more about into over than then them they their what when who how why our out its his her she him one two use using get got make made like very also been being which while where would could should there these those some such only own other any each most many much may might must new now see way day".split(" "));
@@ -838,49 +840,84 @@
     prod: `Reference image ${k} is the product: keep its shape, color, material and any markings exactly identical in every frame.`,
     style: `Match the color grading, lighting and mood of reference image ${k}.`
   }[role] || "");
-  const imgLine = (im, k) => roleRule(k, im.role) + (im.desc ? ` Reference image ${k} shows: ${im.desc}.` : "");
+  const imgLine = (im, k, skipDesc) => roleRule(k, im.role) + (skipDesc ? "" : im.desc ? ` Reference image ${k} shows: ${im.desc}.` : (im.look ? ` Reference image ${k} has ${im.look}.` : ""));
   const hasRole = (acc, roles) => (acc.imgs || []).findIndex((x) => roles.includes(x.role)) + 1;
   const DEFROLES = ["char", "place", "prod", "support", "style", "avatar"];
 
-  const shrink = (url, size) => new Promise((res) => {
-    const plain = { url, mime: (url.match(/^data:([^;]+);/) || [])[1] || "image/jpeg", data: url.split(",")[1] };
-    if (size < 800 * 1024) return res(plain);
+  const COLORS = [["black", 20, 20, 20], ["charcoal grey", 70, 70, 70], ["grey", 130, 130, 130], ["silver", 190, 190, 190], ["white", 240, 240, 240], ["cream", 240, 230, 200], ["beige", 210, 190, 160], ["brown", 110, 70, 40], ["tan", 190, 150, 100], ["red", 200, 30, 40], ["burgundy", 120, 25, 45], ["pink", 240, 150, 180], ["orange", 240, 130, 30], ["gold", 220, 180, 40], ["yellow", 245, 220, 60], ["olive green", 110, 120, 40], ["green", 40, 150, 70], ["teal", 30, 140, 140], ["sky blue", 110, 180, 230], ["blue", 40, 90, 200], ["navy blue", 25, 40, 100], ["purple", 120, 60, 170], ["lavender", 190, 160, 220]];
+  const nameColor = (r, g, b) => { let best = COLORS[0], bd = 1e9; for (const c of COLORS) { const d = (r - c[1]) ** 2 + (g - c[2]) ** 2 + (b - c[3]) ** 2; if (d < bd) { bd = d; best = c; } } return best[0]; };
+  const analyzeLocal = (img) => {
+    try {
+      const c = document.createElement("canvas");
+      c.width = 24; c.height = 24;
+      const x = c.getContext("2d");
+      x.drawImage(img, 0, 0, 24, 24);
+      const d = x.getImageData(0, 0, 24, 24).data, cnt = {};
+      let lum = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 40) continue;
+        const nm = nameColor(d[i], d[i + 1], d[i + 2]);
+        cnt[nm] = (cnt[nm] || 0) + 1;
+        lum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+        n++;
+      }
+      const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 3);
+      const L = n ? lum / n : 128;
+      const shape = img.width > img.height * 1.15 ? "landscape" : img.height > img.width * 1.15 ? "portrait" : "square";
+      return `dominant colors ${top.join(", ")}; ${L > 170 ? "bright" : L < 85 ? "dark" : "balanced"} lighting; ${shape} framing`;
+    } catch { return ""; }
+  };
+  const loadImg = (url) => new Promise((res) => {
     const im = new Image();
-    const to = setTimeout(() => res(plain), 4000);
-    im.onload = () => {
-      clearTimeout(to);
+    const to = setTimeout(() => res(null), 3000);
+    im.onload = () => { clearTimeout(to); res(im); };
+    im.onerror = () => { clearTimeout(to); res({ err: true }); };
+    im.src = url;
+  });
+  const prepare = async (url, size) => {
+    const mime = (url.match(/^data:([^;]+);/) || [])[1] || "image/jpeg";
+    const out = { url, mime, data: url.split(",")[1], look: "" };
+    const im = await loadImg(url);
+    if (!im) return out;
+    if (im.err) return { ...out, err: true };
+    out.look = analyzeLocal(im);
+    if (size >= 800 * 1024 || Math.max(im.width, im.height) > 1600 || /heic|heif/i.test(mime)) {
       try {
         const k = Math.min(1, 1024 / Math.max(im.width, im.height));
         const c = document.createElement("canvas");
-        c.width = Math.round(im.width * k);
-        c.height = Math.round(im.height * k);
+        c.width = Math.max(1, Math.round(im.width * k));
+        c.height = Math.max(1, Math.round(im.height * k));
         c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
         const u = c.toDataURL("image/jpeg", 0.85);
-        res({ url: u, mime: "image/jpeg", data: u.split(",")[1] });
-      } catch { res(plain); }
-    };
-    im.onerror = () => { clearTimeout(to); res(plain); };
-    im.src = url;
-  });
-
-  const describeImg = async (im, btn, msg) => {
-    const cfg = { ...readAiCfg(false), research: false };
-    if (!cfg.key && !cfg.proxy) { msg.textContent = "Add an AI key (or set up your site key) first so the AI can describe images. You can also type a description."; return; }
-    if (cfg.site && !useQuota()) { msg.textContent = "Today’s free AI limit for this site has been reached. Type a description or use your own key."; return; }
-    btn.disabled = true;
-    btn.textContent = "Describing…";
-    msg.textContent = "";
-    try {
-      const q = `Describe this image in 2 to 3 plain sentences for a text-to-video prompt. It will be used as: ${ROLES[im.role]}. Give precise visual details: for a person the apparent age range, hair, face shape, skin tone, clothing and accessories; for a product the shape, color, material and markings; for a place the layout, architecture, colors, lighting and time of day. Do not name or identify real people. No preamble.`;
-      const sysd = "You write precise visual descriptions of images for video creators.";
-      const txt = cfg.prov === "gemini" ? await callGemini(cfg, sysd, q, [im]) : await callOAI(cfg, sysd, q, [im]);
-      im.desc = clean(txt).slice(0, 500);
-      renderImgs();
-    } catch (e) {
-      msg.textContent = `Couldn’t describe the image: ${e?.message || "unknown error"}. You can type a description instead.`;
-      btn.disabled = false;
-      btn.textContent = "✨ Describe with AI";
+        return { ...out, url: u, mime: "image/jpeg", data: u.split(",")[1] };
+      } catch { return out; }
     }
+    return out;
+  };
+  const PERSON = ["char", "avatar", "support"];
+  const askFor = (im) => PERSON.includes(im.role)
+    ? "You are analyzing a reference image for a video creator. Write a CHARACTER DESCRIPTION that a text-to-video model can reuse in every shot. Cover: apparent age range and gender presentation; build; skin tone; face shape and notable features; hair (color, length, style); eyes and eyebrows if visible; facial hair; expression; clothing item by item with colors and materials; accessories; pose; overall style. End with one identity line of at most 30 words that can be pasted into every prompt. Do not name or identify real people, and do not guess nationality or anything that is not visible. Plain text, no preamble, no bullet symbols, at most 120 words."
+    : `Describe this image for a text-to-video prompt in 2 to 3 plain sentences. It will be used as: ${ROLES[im.role]}. For a product give shape, color, material and markings; for a place give layout, architecture, colors, lighting and time of day; for a style reference give color grading, lighting and mood. Do not name real people. No preamble.`;
+  const autoOk = () => { if (!$("rf-autoai").checked) return false; const c = readAiCfg(false); return Boolean(c.key || c.proxy); };
+
+  const describeImg = async (im) => {
+    const cfg = { ...readAiCfg(false), research: false };
+    if (!cfg.key && !cfg.proxy) { im.note = "No AI is connected. Use “Copy request for Gemini or ChatGPT” below, or type a description."; renderImgs(); return; }
+    if (cfg.site && !useQuota()) { im.note = "Today’s free AI limit for this site has been reached. Type a description or use your own key."; renderImgs(); return; }
+    im.busy = true;
+    im.note = "Analyzing the image…";
+    renderImgs();
+    try {
+      const sysd = "You write precise visual descriptions of images for video creators.";
+      const txt = cfg.prov === "gemini" ? await callGemini(cfg, sysd, askFor(im), [im]) : await callOAI(cfg, sysd, askFor(im), [im]);
+      im.desc = clean(txt).slice(0, PERSON.includes(im.role) ? 800 : 500);
+      im.note = "Description written from the image. You can edit it.";
+      if (PERSON.includes(im.role) && !$("rf-chtxt").value.trim()) { $("rf-chtxt").value = im.desc.slice(0, 300); $("rf-chmode").value = "custom"; }
+    } catch (e) {
+      im.note = `Couldn’t analyze the image: ${e?.message || "unknown error"}. You can type a description instead.`;
+    }
+    im.busy = false;
+    renderImgs();
   };
 
   const renderImgs = () => {
@@ -898,46 +935,61 @@
       sel.style.marginTop = "6px";
       Object.keys(ROLES).forEach((k) => { const o = document.createElement("option"); o.value = k; o.textContent = ROLES[k]; sel.appendChild(o); });
       sel.value = im.role;
-      sel.onchange = () => { im.role = sel.value; };
+      sel.onchange = () => { im.role = sel.value; renderImgs(); };
       row.appendChild(sel);
+      if (im.look) { const lk = el("div", null, `Quick scan: ${im.look}`); lk.style.cssText = "font-size:13px;color:var(--mute);margin-top:6px"; row.appendChild(lk); }
+      const lb = el("div", "rf-k", PERSON.includes(im.role) ? "Character description (written from the image)" : "Image description");
+      lb.style.marginTop = "8px";
+      row.appendChild(lb);
       const ta = document.createElement("textarea");
-      ta.rows = 2;
-      ta.placeholder = "Describe what this image looks like, or tap “Describe with AI”";
+      ta.rows = PERSON.includes(im.role) ? 4 : 2;
+      ta.placeholder = "Type a description, or tap “Analyze with AI”";
       ta.value = im.desc;
       ta.style.marginTop = "6px";
       ta.oninput = () => { im.desc = ta.value; };
       row.appendChild(ta);
-      const m = el("div", "rf-err");
-      const d = el("button", "rf-btn", "✨ Describe with AI");
-      d.type = "button";
-      d.style.marginTop = "6px";
-      d.onclick = () => describeImg(im, d, m);
+      const d = el("button", "rf-btn", im.busy ? "Analyzing…" : "✨ Analyze with AI");
+      d.type = "button"; d.disabled = Boolean(im.busy); d.style.marginTop = "6px";
+      d.onclick = () => describeImg(im);
+      const cq = el("button", "rf-btn", "Copy request for Gemini or ChatGPT");
+      cq.type = "button"; cq.style.cssText = "margin:6px 0 0 6px";
+      cq.onclick = () => copy(`${askFor(im)}\n\n(Attach the image before sending.)`, cq);
       const r = el("button", "rf-btn", "Remove");
-      r.type = "button";
-      r.style.cssText = "margin:6px 0 0 6px";
+      r.type = "button"; r.style.cssText = "margin:6px 0 0 6px";
       r.onclick = () => { IMGS = IMGS.filter((x) => x !== im); renderImgs(); };
-      row.appendChild(d);
-      row.appendChild(r);
-      row.appendChild(m);
+      row.appendChild(d); row.appendChild(cq); row.appendChild(r);
+      if (im.note) { const nt = el("div", "rf-err", im.note); nt.style.fontSize = "13px"; row.appendChild(nt); }
       box.appendChild(row);
     });
   };
 
+  const readFile = (file) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(""); r.readAsDataURL(file); });
+  const okType = (f) => /^image\/(jpeg|png|webp|gif|bmp|heic|heif)$/i.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(f.name);
   $("rf-img").onchange = async () => {
     const msg = $("rf-imgmsg");
-    const files = [...($("rf-img").files || [])];
     msg.textContent = "";
-    for (const file of files) {
-      if (IMGS.length >= 6) { msg.textContent = "You can add up to 6 images."; break; }
-      if (!/^image\//.test(file.type)) { msg.textContent = "Please choose image files only (JPG, PNG or WebP)."; continue; }
-      if (file.size > 10 * 1024 * 1024) { msg.textContent = `${file.name} is over 10 MB, so it was skipped.`; continue; }
-      const url = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(""); r.readAsDataURL(file); });
-      if (!url) continue;
-      const small = await shrink(url, file.size);
-      IMGS.push({ name: file.name, url: small.url, mime: small.mime, data: small.data, role: DEFROLES[IMGS.length] || "style", desc: "" });
+    try {
+      const files = [...($("rf-img").files || [])];
+      try { $("rf-img").value = ""; } catch {}
+      const added = [];
+      for (const file of files) {
+        if (IMGS.length >= 6) { msg.textContent = "You can add up to 6 images."; break; }
+        if (!okType(file)) { msg.textContent = `${file.name} isn’t a supported image. Please use JPG, PNG or WebP.`; continue; }
+        if (file.size > 30 * 1024 * 1024) { msg.textContent = `${file.name} is over 30 MB. Please choose a smaller photo.`; continue; }
+        const url = await readFile(file);
+        if (!url) { msg.textContent = `Couldn’t read ${file.name}. Please try again.`; continue; }
+        const p = await prepare(url, file.size);
+        if (p.err) { msg.textContent = `${file.name} can’t be opened by your browser (iPhone HEIC photos often can’t). Please save it as JPG or PNG and try again.`; continue; }
+        const im = { name: file.name, url: p.url, mime: p.mime, data: p.data, look: p.look, role: DEFROLES[IMGS.length] || "style", desc: "", note: "", busy: false };
+        IMGS.push(im);
+        added.push(im);
+      }
+      renderImgs();
+      for (const im of added) { if (autoOk()) await describeImg(im); else im.note = "No AI is connected, so describe it yourself or use “Copy request for Gemini or ChatGPT”."; }
+      renderImgs();
+    } catch (e) {
+      msg.textContent = `Upload problem: ${e?.message || e}. Please try a different image.`;
     }
-    try { $("rf-img").value = ""; } catch {}
-    renderImgs();
   };
 
   $("rf-rn").onclick = () => {
@@ -961,7 +1013,7 @@
     cam: $("rf-cam").value,
     brand: $("rf-brand").value.trim(),
     img: IMGS.length > 0,
-    imgs: IMGS.map((x) => ({ role: x.role, desc: x.desc.trim() }))
+    imgs: IMGS.map((x) => ({ role: x.role, desc: x.desc.trim(), look: x.look || "" }))
   });
 
   const optT = (id) => {
@@ -1177,7 +1229,7 @@
     add("Total length", `${v.L} seconds, exactly 5 shots with these lengths in seconds: ${D.join(", ")}. Each shot is generated as its own clip of at most 8 seconds`);
     add("Aspect ratio", a.ratio);
     add("Target audience", v.aud);
-    add("Goal", v.goal !== "auto" ? G[v.goal].label : "");
+    add("Goal", v.goal !== "auto" && G[v.goal] ? G[v.goal].label : "");
     add("Motive", v.motive);
     add("Brand or channel", a.brand);
     add("Key subject or product details", a.subj);
@@ -1188,7 +1240,7 @@
     add("Pacing", optT("rf-pace"));
     add("Camera style", optT("rf-cam"));
     add("Hook style", optT("rf-hookst"));
-    add("Setting", SETS[v.setting]);
+    add("Setting", SETS[v.setting] || "");
     add("Realism", v.real === "ultra" ? "ultra-real, photoreal" : "standard");
     add("Must avoid", a.avoid);
     add("Extra notes", v.extra);
@@ -1230,9 +1282,13 @@
         if (Array.isArray(r)) return r;
       }
     } catch {}
+    const oa = raw.indexOf("{");
+    const ob = raw.lastIndexOf("}");
     try {
-      const o = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
-      return o.ideas || [o];
+      if (oa >= 0 && ob > oa) {
+        const o = JSON.parse(raw.slice(oa, ob + 1));
+        return o.ideas || [o];
+      }
     } catch {}
     return [];
   };
@@ -1243,26 +1299,28 @@
     const TM = times(D);
     const ex = [extra, aud ? `Made to appeal to: ${aud}` : ""].filter(Boolean).join(". ");
     const GN = GEN[f.g] || GEN.edu;
-    const T = tone === "auto" ? { light: GN.light, audio: GN.audio } : TONES[tone];
-    const S = STYLES[style];
+    const T = tone === "auto" ? { light: GN.light, audio: GN.audio } : (TONES[tone] || { light: GN.light, audio: GN.audio });
+    const S = STYLES[style] || DEFAULT_STYLE;
     const cams = shuffle(CAMSET[acc.cam] || CAMS);
     const lens = shuffle(LENS);
     const imgs = acc.imgs || [];
     const pidx = hasRole(acc, ["char", "avatar"]);
     const ch = pidx
-      ? `the ${imgs[pidx - 1].role === "avatar" ? "avatar presenter" : "main character"} shown in reference image ${pidx}, identical to it`
+      ? (imgs[pidx - 1].desc
+          ? `the ${imgs[pidx - 1].role === "avatar" ? "avatar presenter" : "main character"} from reference image ${pidx}: ${imgs[pidx - 1].desc} (identical to the image)`
+          : `the ${imgs[pidx - 1].role === "avatar" ? "avatar presenter" : "main character"} shown in reference image ${pidx}, identical to it`)
       : (acc.chmode === "none" ? "" : (acc.chmode === "custom" && acc.chtxt ? acc.chtxt : pick(CHARS)));
     const photo = style === "Photorealistic" || style === "Retro film";
-    const R = photo ? REAL[real] : "consistent anatomy, clean smooth motion, no flicker";
+    const R = photo ? (REAL[real] || REAL.std) : "consistent anatomy, clean smooth motion, no flicker";
     const amb = AMB[setting] || AMB.any;
     const pr0 = hasRole(acc, ["prod"]);
     const subj = acc.subj || (pr0 ? `the product shown in reference image ${pr0}, identical to it` : "");
     const LT = T.light + (TIMEP[acc.time] ? `, ${TIMEP[acc.time]}` : "");
     const PC = (acc.pal ? `, color palette of ${acc.pal}` : "") + (PACEP[acc.pace] ? `, ${PACEP[acc.pace]}` : "");
     const NEGT = `text, subtitles, watermark, logos, distorted hands, extra fingers, warped faces, flicker, morphing objects${acc.avoid ? `, ${acc.avoid}` : ""}`;
-    const RT = tool === "flow" && acc.ratio === "1:1" ? "9:16" : acc.ratio;
+    const RT = tool === "flow" && acc.ratio === "1:1" ? "9:16" : (acc.ratio || "9:16");
     const RP = RT === "9:16" ? "Vertical 9:16" : RT === "16:9" ? "Horizontal 16:9" : "Square 1:1";
-    const IMGL = imgs.map((im, k) => imgLine(im, k + 1)).join(" ");
+    const IMGL = imgs.map((im, k) => imgLine(im, k + 1, k + 1 === pidx)).join(" ");
 
     const shots = f.shots.map((s, i) => {
       const v0 = rep(s[0], t);
@@ -1617,7 +1675,16 @@
   };
 
   const SA_SYS = "You are a careful research assistant for a video creator. Research the subject with Google Search, then reply with ONLY valid JSON. Never invent facts. If something is uncertain, leave it out.";
-  const parseObj = (t) => { try { const a = t.indexOf("{"), b = t.lastIndexOf("}"); return a >= 0 && b > a ? JSON.parse(t.slice(a, b + 1)) : null; } catch { return null; } };
+  const parseObj = (t) => {
+    try {
+      const s = String(t || "");
+      const a = s.indexOf("{");
+      const b = s.lastIndexOf("}");
+      return a >= 0 && b > a ? JSON.parse(s.slice(a, b + 1)) : null;
+    } catch {
+      return null;
+    }
+  };
   const listOf = (x) => (Array.isArray(x) ? x.map((y) => clean(String(y))).filter(Boolean) : []);
   const showSubject = (a, sources) => {
     SA = a;
