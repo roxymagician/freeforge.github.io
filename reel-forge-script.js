@@ -29,7 +29,8 @@
   let LINK = null;
   let RES = null;
   let PB = null;
-  let IMG = null;
+  let IMGS = [];
+  let SA = null;
 
   const rep = (str, topic) =>
     String(str ?? "").split("{t}").join(topic).split("{s}").join(CUR);
@@ -568,7 +569,7 @@
       if (val) line(panel, labelText, val);
     });
 
-    panel.appendChild(el("div", "rf-k", "Idea angles around it (click one to use it as your topic)"));
+    panel.appendChild(el("div", "rf-k", "Idea angles around it (click one to use it as your subject)"));
     const chips = el("div", "rf-chips");
     [
       `A quick recap of ${T}`,
@@ -828,43 +829,116 @@
       .replace(/\b[Aa]n? (?:person|man|woman)\b/g, (m) => (m.charAt(0) === "A" ? "An object" : "an object"))
       .replace(/\bpeople\b/g, "objects");
 
-  (() => {
-    const f = $("rf-img");
-    const pv = $("rf-prev");
-    const rm = $("rf-imgrm");
+  const ROLES = { char: "Main character", avatar: "Avatar / presenter", support: "Supporting character", place: "Background / location", prod: "Product / object", style: "Style or mood reference" };
+  const roleRule = (k, role) => ({
+    char: `Reference image ${k} is the main character: keep the face, hairstyle, clothing and proportions exactly identical in every frame.`,
+    avatar: `Reference image ${k} is the on-screen avatar presenter: keep their look exactly identical and let them speak or gesture toward the camera.`,
+    support: `Reference image ${k} is a supporting character: keep their look exactly identical whenever they appear.`,
+    place: `Reference image ${k} is the location: keep the environment, layout, architecture and colors identical and place the action inside it.`,
+    prod: `Reference image ${k} is the product: keep its shape, color, material and any markings exactly identical in every frame.`,
+    style: `Match the color grading, lighting and mood of reference image ${k}.`
+  }[role] || "");
+  const imgLine = (im, k) => roleRule(k, im.role) + (im.desc ? ` Reference image ${k} shows: ${im.desc}.` : "");
+  const hasRole = (acc, roles) => (acc.imgs || []).findIndex((x) => roles.includes(x.role)) + 1;
+  const DEFROLES = ["char", "place", "prod", "support", "style", "avatar"];
+
+  const shrink = (url, size) => new Promise((res) => {
+    const plain = { url, mime: (url.match(/^data:([^;]+);/) || [])[1] || "image/jpeg", data: url.split(",")[1] };
+    if (size < 800 * 1024) return res(plain);
+    const im = new Image();
+    const to = setTimeout(() => res(plain), 4000);
+    im.onload = () => {
+      clearTimeout(to);
+      try {
+        const k = Math.min(1, 1024 / Math.max(im.width, im.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(im.width * k);
+        c.height = Math.round(im.height * k);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        const u = c.toDataURL("image/jpeg", 0.85);
+        res({ url: u, mime: "image/jpeg", data: u.split(",")[1] });
+      } catch { res(plain); }
+    };
+    im.onerror = () => { clearTimeout(to); res(plain); };
+    im.src = url;
+  });
+
+  const describeImg = async (im, btn, msg) => {
+    const cfg = { ...readAiCfg(false), research: false };
+    if (!cfg.key && !cfg.proxy) { msg.textContent = "Add an AI key (or set up your site key) first so the AI can describe images. You can also type a description."; return; }
+    if (cfg.site && !useQuota()) { msg.textContent = "Today’s free AI limit for this site has been reached. Type a description or use your own key."; return; }
+    btn.disabled = true;
+    btn.textContent = "Describing…";
+    msg.textContent = "";
+    try {
+      const q = `Describe this image in 2 to 3 plain sentences for a text-to-video prompt. It will be used as: ${ROLES[im.role]}. Give precise visual details: for a person the apparent age range, hair, face shape, skin tone, clothing and accessories; for a product the shape, color, material and markings; for a place the layout, architecture, colors, lighting and time of day. Do not name or identify real people. No preamble.`;
+      const sysd = "You write precise visual descriptions of images for video creators.";
+      const txt = cfg.prov === "gemini" ? await callGemini(cfg, sysd, q, [im]) : await callOAI(cfg, sysd, q, [im]);
+      im.desc = clean(txt).slice(0, 500);
+      renderImgs();
+    } catch (e) {
+      msg.textContent = `Couldn’t describe the image: ${e?.message || "unknown error"}. You can type a description instead.`;
+      btn.disabled = false;
+      btn.textContent = "✨ Describe with AI";
+    }
+  };
+
+  const renderImgs = () => {
+    const box = $("rf-imglist");
+    box.textContent = "";
+    IMGS.forEach((im, idx) => {
+      const row = el("div", "rf-shot");
+      const th = document.createElement("img");
+      th.src = im.url;
+      th.alt = `Reference image ${idx + 1}`;
+      th.style.cssText = "max-width:120px;max-height:120px;border-radius:8px;display:block;margin-bottom:8px";
+      row.appendChild(th);
+      row.appendChild(el("b", null, `Image ${idx + 1}: what is it for?`));
+      const sel = document.createElement("select");
+      sel.style.marginTop = "6px";
+      Object.keys(ROLES).forEach((k) => { const o = document.createElement("option"); o.value = k; o.textContent = ROLES[k]; sel.appendChild(o); });
+      sel.value = im.role;
+      sel.onchange = () => { im.role = sel.value; };
+      row.appendChild(sel);
+      const ta = document.createElement("textarea");
+      ta.rows = 2;
+      ta.placeholder = "Describe what this image looks like, or tap “Describe with AI”";
+      ta.value = im.desc;
+      ta.style.marginTop = "6px";
+      ta.oninput = () => { im.desc = ta.value; };
+      row.appendChild(ta);
+      const m = el("div", "rf-err");
+      const d = el("button", "rf-btn", "✨ Describe with AI");
+      d.type = "button";
+      d.style.marginTop = "6px";
+      d.onclick = () => describeImg(im, d, m);
+      const r = el("button", "rf-btn", "Remove");
+      r.type = "button";
+      r.style.cssText = "margin:6px 0 0 6px";
+      r.onclick = () => { IMGS = IMGS.filter((x) => x !== im); renderImgs(); };
+      row.appendChild(d);
+      row.appendChild(r);
+      row.appendChild(m);
+      box.appendChild(row);
+    });
+  };
+
+  $("rf-img").onchange = async () => {
     const msg = $("rf-imgmsg");
-    f.onchange = () => {
-      const file = f.files?.[0];
-      if (!file) return;
-      if (!/^image\//.test(file.type)) {
-        msg.textContent = "Please choose an image file (JPG, PNG or WebP).";
-        f.value = "";
-        return;
-      }
-      if (file.size > 10 * 1024 * 1024) {
-        msg.textContent = "That image is over 10 MB. Please choose a smaller one.";
-        f.value = "";
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        IMG = { name: file.name };
-        pv.src = reader.result;
-        pv.style.display = "block";
-        rm.style.display = "inline-block";
-        msg.textContent = `Image added: ${file.name}. It stays in your browser. Attach the same image in your video tool.`;
-      };
-      reader.readAsDataURL(file);
-    };
-    rm.onclick = () => {
-      IMG = null;
-      f.value = "";
-      pv.removeAttribute("src");
-      pv.style.display = "none";
-      rm.style.display = "none";
-      msg.textContent = "";
-    };
-  })();
+    const files = [...($("rf-img").files || [])];
+    msg.textContent = "";
+    for (const file of files) {
+      if (IMGS.length >= 6) { msg.textContent = "You can add up to 6 images."; break; }
+      if (!/^image\//.test(file.type)) { msg.textContent = "Please choose image files only (JPG, PNG or WebP)."; continue; }
+      if (file.size > 10 * 1024 * 1024) { msg.textContent = `${file.name} is over 10 MB, so it was skipped.`; continue; }
+      const url = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(""); r.readAsDataURL(file); });
+      if (!url) continue;
+      const small = await shrink(url, file.size);
+      IMGS.push({ name: file.name, url: small.url, mime: small.mime, data: small.data, role: DEFROLES[IMGS.length] || "style", desc: "" });
+    }
+    try { $("rf-img").value = ""; } catch {}
+    renderImgs();
+  };
 
   $("rf-rn").onclick = () => {
     $("rf-extra").value = shuffle(NOTES).slice(0, 2).join(". ");
@@ -886,9 +960,8 @@
     hookst: $("rf-hookst").value,
     cam: $("rf-cam").value,
     brand: $("rf-brand").value.trim(),
-    img: Boolean(IMG),
-    imgrole: $("rf-imgrole").value,
-    imgdesc: $("rf-imgdesc").value.trim()
+    img: IMGS.length > 0,
+    imgs: IMGS.map((x) => ({ role: x.role, desc: x.desc.trim() }))
   });
 
   const optT = (id) => {
@@ -1029,11 +1102,11 @@
     }
   };
 
-  const callGemini = async (cfg, sys, spec) => {
+  const callGemini = async (cfg, sys, spec, images = []) => {
     const mk = (model, tools) => {
       const b = {
         systemInstruction: { parts: [{ text: sys }] },
-        contents: [{ role: "user", parts: [{ text: spec }] }],
+        contents: [{ role: "user", parts: [{ text: spec }, ...images.map((m) => ({ inline_data: { mime_type: m.mime, data: m.data } }))] }],
         generationConfig: { temperature: 1 }
       };
       if (tools) b.tools = [{ google_search: {} }];
@@ -1074,12 +1147,12 @@
     return text;
   };
 
-  const callOAI = async (cfg, sys, spec) => {
+  const callOAI = async (cfg, sys, spec, images = []) => {
     if (!cfg.model) throw new Error("Enter a model name for your provider.");
     const j = await post(
       `${cfg.base.replace(/\/+$/, "")}/chat/completions`,
       { "Content-Type": "application/json", Authorization: `Bearer ${cfg.key}` },
-      { model: cfg.model, messages: [{ role: "system", content: sys }, { role: "user", content: spec }] }
+      { model: cfg.model, messages: [{ role: "system", content: sys }, { role: "user", content: images.length ? [{ type: "text", text: spec }, ...images.map((m) => ({ type: "image_url", image_url: { url: `data:${m.mime};base64,${m.data}` } }))] : spec }] }
     );
     const content = j?.choices?.[0]?.message?.content;
     if (!content) throw new Error("The AI returned an empty reply.");
@@ -1095,7 +1168,7 @@
     const add = (k, x) => { if (x) o.push(`${k}: ${x}`); };
 
     o.push(`Create ${n} distinct, original video ideas.`);
-    add("Topic", v.t);
+    add("Subject", v.t);
     add("The user’s own brief (follow it closely)", brief);
     add("Genre", /^Custom/.test(gl) ? "decide from the brief" : gl);
     add("Tone", v.tone === "auto" ? "match the genre" : optT("rf-tone"));
@@ -1120,8 +1193,13 @@
     add("Must avoid", a.avoid);
     add("Extra notes", v.extra);
 
-    if (a.img) {
-      add("The user attached a reference image", `${a.imgrole}${a.imgdesc ? ` (${a.imgdesc})` : ""}. Every ai_prompt must tell the video model to keep it identical to the attached reference image, and reference_prompts must be an empty list`);
+    if (a.imgs?.length) {
+      a.imgs.forEach((im, k) => add(`Reference image ${k + 1}`, `${ROLES[im.role]}${im.desc ? `. The user describes it as: ${im.desc}` : ". No description was given, so look at it and write one"}`));
+      o.push(v.paste ? "The user will attach these reference images in this chat in the order above." : "The reference images are attached to this message in the order above.");
+      o.push("For every reference image, write a precise visual description (people: apparent age, hair, face, skin tone, clothing; products: shape, color, material, markings; places: layout, colors, light) without naming real people. Reuse that description in every ai_prompt where the image appears, and also tell the video model to keep it identical to the attached reference image. reference_prompts must be an empty list for anything covered by an image. Also return image_descriptions with your descriptions.");
+    }
+    if (SA) {
+      add("Research already done on the subject (use it and do not contradict it)", [SA.summary, SA.key_facts.join("; "), SA.visual_details.join("; ")].filter(Boolean).join(" | "));
     }
     if (LINK) {
       add("The user shared this page for inspiration (make something original, do not copy it)", [LINK.title, LINK.desc, LINK.kw?.join(", ")].filter(Boolean).join(" | "));
@@ -1136,9 +1214,9 @@
       o.push("The character field is one sentence describing the main character exactly as used in every prompt.");
     }
     if (v.paste || ($("rf-prov").value === "gemini" && useResearch)) {
-      o.push("First research the topic (use web search if you have it), the genre’s best practices and what is currently working on short-form video, then apply what you learn. Prefer real, current details over generic advice.");
+      o.push("First research the subject (use web search if you have it), the genre’s best practices and what is currently working on short-form video, then apply what you learn. Prefer real, current details over generic advice.");
     }
-    o.push(`Return a JSON array of ${n} objects with exactly these keys: [{"title":"","format":"the genre and story structure used","hook":"","character":"","reference_prompts":["prompt to generate a still reference image of the character or product"],"shots":[{"visual":"plain-language description","ai_prompt":"","backup_prompt":"shorter simpler prompt","voiceover":"","on_screen_text":"","sound":"sound effects and ambience","tip":"one director tip"}],"audio":"music direction","cta":"","caption":"","hashtags":["#..."]}]. Each idea must have exactly 5 shots.`);
+    o.push(`Return a JSON array of ${n} objects with exactly these keys: [{"title":"","format":"the genre and story structure used","hook":"","character":"","image_descriptions":[{"image":1,"description":""}],"reference_prompts":["prompt to generate a still reference image of the character or product"],"shots":[{"visual":"plain-language description","ai_prompt":"","backup_prompt":"shorter simpler prompt","voiceover":"","on_screen_text":"","sound":"sound effects and ambience","tip":"one director tip"}],"audio":"music direction","cta":"","caption":"","hashtags":["#..."]}]. Each idea must have exactly 5 shots.`);
     return o.join("\n");
   };
 
@@ -1169,26 +1247,22 @@
     const S = STYLES[style];
     const cams = shuffle(CAMSET[acc.cam] || CAMS);
     const lens = shuffle(LENS);
-    const ch = acc.img && acc.imgrole === "char"
-      ? `${acc.imgdesc || "the person in the reference image"}, identical to the reference image`
+    const imgs = acc.imgs || [];
+    const pidx = hasRole(acc, ["char", "avatar"]);
+    const ch = pidx
+      ? `the ${imgs[pidx - 1].role === "avatar" ? "avatar presenter" : "main character"} shown in reference image ${pidx}, identical to it`
       : (acc.chmode === "none" ? "" : (acc.chmode === "custom" && acc.chtxt ? acc.chtxt : pick(CHARS)));
     const photo = style === "Photorealistic" || style === "Retro film";
     const R = photo ? REAL[real] : "consistent anatomy, clean smooth motion, no flicker";
     const amb = AMB[setting] || AMB.any;
-    const subj = acc.subj || (acc.img && acc.imgrole === "prod" ? `${acc.imgdesc || "the product in the reference image"}, identical to the reference image` : "");
+    const pr0 = hasRole(acc, ["prod"]);
+    const subj = acc.subj || (pr0 ? `the product shown in reference image ${pr0}, identical to it` : "");
     const LT = T.light + (TIMEP[acc.time] ? `, ${TIMEP[acc.time]}` : "");
     const PC = (acc.pal ? `, color palette of ${acc.pal}` : "") + (PACEP[acc.pace] ? `, ${PACEP[acc.pace]}` : "");
     const NEGT = `text, subtitles, watermark, logos, distorted hands, extra fingers, warped faces, flicker, morphing objects${acc.avoid ? `, ${acc.avoid}` : ""}`;
     const RT = tool === "flow" && acc.ratio === "1:1" ? "9:16" : acc.ratio;
     const RP = RT === "9:16" ? "Vertical 9:16" : RT === "16:9" ? "Horizontal 16:9" : "Square 1:1";
-    const IMGL = acc.img
-      ? ({
-          char: "Use the attached reference image for the main character: keep the face, hairstyle, clothing and proportions exactly identical in every frame.",
-          prod: "Use the attached reference image for the product: keep its shape, color, material and any markings exactly identical in every frame.",
-          place: "Use the attached reference image as the location: keep the environment, layout, architecture and colors identical and place the action inside it.",
-          style: "Match the color grading, lighting and mood of the attached reference image."
-        }[acc.imgrole] || "") + (acc.imgdesc && (acc.imgrole === "place" || acc.imgrole === "style") ? ` The image shows: ${acc.imgdesc}.` : "")
-      : "";
+    const IMGL = imgs.map((im, k) => imgLine(im, k + 1)).join(" ");
 
     const shots = f.shots.map((s, i) => {
       const v0 = rep(s[0], t);
@@ -1242,15 +1316,15 @@
           "Add music at low volume and captions from the on-screen text."
         ];
 
-    if (acc.img) {
-      steps[2] = `Attach your own image to every shot (in Flow, use Ingredients to Video, or Frames to Video if you want it as the first frame). This keeps the ${({ char: "person", prod: "product", place: "location", style: "look" }[acc.imgrole] || "look")} identical in all shots.`;
+    if (imgs.length) {
+      steps[2] = "Attach your reference images to every shot (" + imgs.map((im, k) => "Image " + (k + 1) + " = " + ROLES[im.role].toLowerCase()).join(", ") + "). In Flow use Ingredients to Video, or Frames to Video if you want an image as the first frame, and check how many images your tool accepts at once. This keeps everything identical in all shots.";
     }
 
     const refs = [];
-    if (ch && !(acc.img && acc.imgrole === "char")) {
+    if (ch && !pidx) {
       refs.push(`Full-body reference image of ${ch}, standing relaxed, front-facing, plain light-grey background, even soft studio lighting, sharp focus, ${S}.`);
     }
-    if (subj && !(acc.img && acc.imgrole === "prod")) {
+    if (subj && !pr0) {
       refs.push(`Product reference image of ${subj}, three-quarter view, plain light-grey background, soft studio lighting, sharp focus, ${S}.`);
     }
 
@@ -1283,7 +1357,7 @@
       title: rep(f.title, t),
       format: f.format,
       character: ch,
-      imgNote: acc.img ? `Attach your own image (${{ char: "character or model", prod: "product", place: "location", style: "style reference" }[acc.imgrole] || "reference"}) to every shot in your video tool. The prompts below tell the AI to keep it identical.` : "",
+      imgNote: imgs.length ? "Attach your " + imgs.length + " reference image" + (imgs.length > 1 ? "s" : "") + " to every shot: " + imgs.map((im, k) => "Image " + (k + 1) + " = " + ROLES[im.role].toLowerCase()).join("; ") + ". The prompts below describe each image in words and tell the AI to keep it identical." : "",
       refs,
       len: L,
       steps,
@@ -1338,7 +1412,7 @@
       title: clean(x.title) || base.title,
       format: clean(x.format) || "AI-written",
       character: v.acc.chmode === "none" ? "" : (clean(x.character) || base.character),
-      imgNote: base.imgNote,
+      imgNote: base.imgNote ? base.imgNote + (x.image_descriptions?.length ? " AI descriptions: " + x.image_descriptions.map((d) => `Image ${d?.image}: ${clean(d?.description)}`).join(" | ") : "") : "",
       refs: x.reference_prompts?.length ? x.reference_prompts.map(clean).slice(0, 2) : base.refs,
       len: v.L,
       steps: base.steps,
@@ -1358,7 +1432,8 @@
     const gsel = $("rf-genre");
     const gl = gsel.options[gsel.selectedIndex].text;
     const spec = buildSpec(v, brief, n, gl, Boolean(cfg.research));
-    const txt = cfg.prov === "gemini" ? await callGemini(cfg, SYS, spec) : await callOAI(cfg, SYS, spec);
+    const images = IMGS.map(({ mime, data }) => ({ mime, data }));
+    const txt = cfg.prov === "gemini" ? await callGemini(cfg, SYS, spec, images) : await callOAI(cfg, SYS, spec, images);
     const arr = parseAI(txt);
     if (!arr.length) throw new Error("The AI reply wasn’t in the expected format. Please try again.");
     const base = mkBuild(pickF(1, gsel.value)[0], v);
@@ -1396,14 +1471,14 @@
     let pts = 0;
     const tips = [];
     [
-      [t.split(/\s+/).length >= 3, 14, "Make the topic more specific, for example “ISO 27001 audit tips for small IT teams”."],
+      [t.split(/\s+/).length >= 3, 14, "Make the subject more specific, for example “ISO 27001 audit tips for small IT teams”."],
       [a.img, 10, "Add your own image so the character, product or place looks exactly right."],
       [Boolean(a.subj || a.img), 18, "Describe the key subject or product: shape, color, material, size."],
       [Boolean(a.loc), 10, "Add a location so settings and details look culturally accurate."],
       [Boolean($("rf-aud").value.trim()), 6, "Add a target audience."],
       [$("rf-goal").value !== "auto", 6, "Choose what you want from the video."],
       [Boolean($("rf-motive").value.trim()), 4, "Add the motive behind the video."],
-      [a.chmode !== "auto" || (a.img && a.imgrole === "char"), 8, "Choose or describe the main character, or pick no people."],
+      [a.chmode !== "auto" || Boolean(hasRole(a, ["char", "avatar"])), 8, "Choose or describe the main character, or pick no people."],
       [Boolean(a.time || a.pal), 6, "Pick a time of day or a color palette."],
       [Boolean(a.avoid), 4, "List anything the video must avoid."],
       [Boolean($("rf-extra").value.trim()), 4, "Add notes about mood or style."],
@@ -1541,6 +1616,90 @@
     });
   };
 
+  const SA_SYS = "You are a careful research assistant for a video creator. Research the subject with Google Search, then reply with ONLY valid JSON. Never invent facts. If something is uncertain, leave it out.";
+  const parseObj = (t) => { try { const a = t.indexOf("{"), b = t.lastIndexOf("}"); return a >= 0 && b > a ? JSON.parse(t.slice(a, b + 1)) : null; } catch { return null; } };
+  const listOf = (x) => (Array.isArray(x) ? x.map((y) => clean(String(y))).filter(Boolean) : []);
+  const showSubject = (a, sources) => {
+    SA = a;
+    const box = $("rf-sa");
+    box.textContent = "";
+    const p = el("div", "rf-panel");
+    p.appendChild(el("div", "rf-k", "What I found about your subject"));
+    if (a.summary) line(p, "Summary", a.summary);
+    if (a.key_facts.length) line(p, "Key facts", a.key_facts.join(" · "));
+    if (a.visual_details.length) line(p, "What it looks like", a.visual_details.join(" · "));
+    if (a.audience) line(p, "Who cares about it", a.audience);
+    if (a.keywords.length) line(p, "Keywords", a.keywords.join(", "));
+    if (a.angles.length) {
+      p.appendChild(el("div", "rf-k", "Fresh angles (click one to use it as your brief)"));
+      const ch = el("div", "rf-chips");
+      a.angles.forEach((x) => { const b = el("button", "rf-chip", x); b.type = "button"; b.onclick = () => { $("rf-brief").value = x; }; ch.appendChild(b); });
+      p.appendChild(ch);
+    }
+    if (sources?.length) {
+      p.appendChild(el("div", "rf-k", "Sources found by Google Search"));
+      sources.forEach((w) => { const l = document.createElement("a"); l.href = w.uri; l.target = "_blank"; l.rel = "noopener"; l.textContent = w.title || w.uri; const d = el("div"); d.appendChild(l); p.appendChild(d); });
+    }
+    p.appendChild(el("p", null, "Always double-check facts before you publish."));
+    box.appendChild(p);
+    if (!$("rf-subj").value && a.visual_details.length) $("rf-subj").value = a.visual_details.join("; ").slice(0, 220);
+    if (!$("rf-aud").value && a.audience) $("rf-aud").value = a.audience.slice(0, 120);
+  };
+  const saPasteBox = (gurl) => {
+    const box = $("rf-sa");
+    box.textContent = "";
+    const p = el("div", "rf-panel");
+    const l = document.createElement("a");
+    l.href = gurl; l.target = "_blank"; l.rel = "noopener"; l.textContent = "Open the Google results for your subject";
+    p.appendChild(l);
+    p.appendChild(el("div", null, "Paste titles, snippets or text you found:"));
+    const ta = document.createElement("textarea");
+    ta.rows = 4; ta.id = "rf-sa-paste";
+    p.appendChild(ta);
+    const b = el("button", "rf-btn", "Turn this into notes");
+    b.type = "button"; b.style.marginTop = "8px";
+    b.onclick = () => {
+      const t = clean(ta.value);
+      if (t.length < 20) { $("rf-sa-msg").textContent = "Paste a little more text first."; return; }
+      $("rf-sa-msg").textContent = "";
+      showSubject({ summary: t.slice(0, 300), key_facts: [], visual_details: [], audience: "", keywords: topWords(t, 8), angles: [] }, []);
+    };
+    p.appendChild(b);
+    box.appendChild(p);
+  };
+  $("rf-topic").addEventListener("input", () => { SA = null; });
+  $("rf-sa-go").onclick = async () => {
+    const s = $("rf-topic").value.trim() || $("rf-brief").value.trim();
+    const m = $("rf-sa-msg");
+    if (!s) { m.textContent = "Type your subject first."; return; }
+    const gurl = `https://www.google.com/search?q=${encodeURIComponent(s)}`;
+    const cfg = { ...readAiCfg(false), research: true };
+    if (!cfg.key && !cfg.proxy) {
+      try { window.open(gurl, "_blank", "noopener"); } catch {}
+      m.textContent = "No AI connection is set up, so I opened Google for you. Paste what you find and I’ll turn it into notes.";
+      saPasteBox(gurl);
+      return;
+    }
+    if (cfg.site && !useQuota()) { m.textContent = "Today’s free AI limit for this site has been reached. Tick “Use my own key instead” in the AI box."; return; }
+    m.textContent = "Researching your subject on Google…";
+    $("rf-sa-go").disabled = true;
+    RES = null;
+    try {
+      const spec = `Subject: ${s}\nResearch this subject on Google. Return JSON with these keys: summary (2 to 3 sentences), key_facts (up to 6 short verified facts), visual_details (up to 6 details of what it looks like that help write video prompts), audience (who is interested in it), keywords (up to 8), angles (up to 6 original short-video angles).`;
+      const txt = cfg.prov === "gemini" ? await callGemini(cfg, SA_SYS, spec) : await callOAI({ ...cfg, research: false }, SA_SYS, spec);
+      const o = parseObj(txt);
+      if (!o) throw new Error("The AI reply wasn’t in the expected format. Please try again.");
+      const sources = (RES?.sources || []).filter((w) => /^https?:\/\//i.test(w?.uri || ""));
+      RES = null;
+      showSubject({ summary: clean(String(o.summary || "")), key_facts: listOf(o.key_facts), visual_details: listOf(o.visual_details), audience: clean(String(o.audience || "")), keywords: listOf(o.keywords), angles: listOf(o.angles) }, sources);
+      m.textContent = cfg.prov === "gemini" ? "" : "Note: this provider can’t search Google, so these notes come from the AI’s own knowledge.";
+    } catch (e) {
+      m.textContent = `Couldn’t analyze the subject automatically: ${e?.message || "unknown error"}. Use the Google results instead.`;
+      saPasteBox(gurl);
+    }
+    $("rf-sa-go").disabled = false;
+  };
+
   $("rf-req-copy").onclick = () => copy($("rf-req").value, $("rf-req-copy"));
   $("rf-rep-go").onclick = () => {
     const m = $("rf-msg");
@@ -1571,7 +1730,7 @@
     let list = null;
 
     if (!t && !(brief && $("rf-mode").value !== "tpl")) {
-      m.textContent = "Please enter a niche or topic first.";
+      m.textContent = "Please enter a subject first.";
       return;
     }
     if (!t) t = brief.split(/[.!?\n]/)[0].slice(0, 80);
